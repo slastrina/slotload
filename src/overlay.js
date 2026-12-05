@@ -399,11 +399,23 @@ async function insertSeq(media, opts) {
   if (s.token.cancelled) return;
   await s.insert();
   if (s.token.cancelled) return;
+  if (s.gone) return removed(s);
   const status = pill('status', '<span class="dot blink" style="width:7px;height:7px;background:#ffb547"></span><span class="readout"></span>');
   await s.read(status);
   status.remove();
   if (s.token.cancelled) return;
+  if (s.gone) return removed(s);
   await after(s, opts);
+}
+
+/** The media was ejected or unplugged outside Slotload while it was on screen. */
+async function removed(s) {
+  dimTo(0.62);
+  await s.rise();
+  await s.sleep(150);
+  await s.ejectOut();
+  await s.drop();
+  return finish(s, true);
 }
 
 /** The card after reading, and what the user picks on it. */
@@ -415,6 +427,7 @@ async function after(s, opts) {
     action = await cardCtl.done;
     await cardCtl.close();
     cardCtl = null;
+    if (action === 'eject-external') return removed(s);
     if (action === 'run') return launched(s, opts);
     if (action === 'close') return finish(s);
   } else if (m.run) {
@@ -439,6 +452,7 @@ async function after(s, opts) {
   await cardCtl.close();
   cardCtl = null;
   if (action === 'eject') return ejectNow(s, opts);
+  if (action === 'eject-external') return removed(s);
   return finish(s);
 }
 
@@ -458,13 +472,23 @@ async function launched(s, opts) {
 
 /** Eject from a card: the drive comes back up, the media flies out, the drive leaves. */
 async function ejectNow(s, opts) {
+  let result = Promise.resolve(null);
   if (s.media.mount && !opts.demo) {
     ejecting.add(s.media.mount);
-    invoke('eject_volume', { mount: s.media.mount }).catch(() => ejecting.delete(s.media.mount));
+    result = invoke('eject_volume', { mount: s.media.mount }).then(() => null, (e) => { ejecting.delete(s.media.mount); return String(e); });
   }
   dimTo(0.62);
   await s.rise();
   await s.sleep(200);
+  // The OS has to agree first: a busy volume stays put, and so does the media on screen.
+  const err = await result;
+  if (err) {
+    const p = pill('caption', `<span class="dot" style="background:#ff6b6b"></span><span style="font-size:13px;font-weight:600">Couldn't eject ${esc(s.media.vol)}</span><span style="font-size:12.5px;color:#a3a8b1">It may be in use. Close any files on it and try again.</span>`, 470);
+    await s.sleep(2800);
+    p.remove();
+    await s.drop();
+    return finish(s, true);
+  }
   await s.ejectOut();
   await s.drop();
   return finish(s, true);
@@ -518,7 +542,8 @@ async function pump() {
   invoke('overlay_done');
 }
 
-function enqueue(job) {
+function enqueue(job, tag) {
+  if (tag) job.tag = tag;
   queue.push(job);
   pump();
 }
@@ -534,14 +559,21 @@ function onInsert({ media, pack, sound, askBeforeLaunch }, demo = false) {
     if (pack && !FLIGHT[media.kind]) return runPack({ stage, media, pack, synth, opts, dimTo, showCard, filesCard, invoke });
     if (pack?.base && FLIGHT[pack.base]) media = { ...media, kind: pack.base };
     return insertSeq(media, opts);
-  });
+  }, !demo && media.mount ? { insert: media.mount } : null);
 }
 
 function onEject({ media, pack, sound }) {
-  // The media on screen is being removed: cut its card short and eject it now.
-  if (scene && cardCtl && scene.media.mount && scene.media.mount === media.mount) {
-    ejecting.delete(media.mount);
-    cardCtl.resolve('eject-external');
+  // The media on screen is being removed (Finder, the drive's own button, pulled out):
+  // cut its card short, or end its insert early, and show it coming out.
+  if (scene && scene.media.mount && scene.media.mount === media.mount && !ejecting.has(media.mount)) {
+    if (cardCtl) cardCtl.resolve('eject-external');
+    else scene.gone = true;
+    return;
+  }
+  // Inserted and removed before its turn came: show neither.
+  const waiting = queue.findIndex((j) => j.tag?.insert === media.mount);
+  if (waiting >= 0 && !ejecting.has(media.mount)) {
+    queue.splice(waiting, 1);
     return;
   }
   enqueue(async () => {

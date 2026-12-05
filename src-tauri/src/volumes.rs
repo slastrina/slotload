@@ -39,6 +39,8 @@ impl Volume {
 /// What changed between two readings.
 #[derive(Debug, PartialEq)]
 pub enum Change {
+    /// Already mounted when watching started: known, so its eject animates, but not announced
+    Present(Volume),
     Arrived(Volume),
     Left(Volume),
 }
@@ -156,6 +158,14 @@ pub fn watch(changed: impl Fn(Change) + Send + 'static) {
         let mut disks = Disks::new_with_refreshed_list();
         let mut last = read(&mut disks);
         let mut ignored: BTreeMap<PathBuf, ()> = BTreeMap::new();
+        for v in last.values() {
+            let mut v = v.clone();
+            if describe(&mut v) {
+                changed(Change::Present(v));
+            } else {
+                ignored.insert(v.mount.clone(), ());
+            }
+        }
         loop {
             std::thread::sleep(Duration::from_millis(900));
             let now = read(&mut disks);
@@ -168,6 +178,7 @@ pub fn watch(changed: impl Fn(Change) + Send + 'static) {
                             ignored.insert(v.mount.clone(), ());
                         }
                     }
+                    Change::Present(_) => {}
                     Change::Left(v) => {
                         if ignored.remove(&v.mount).is_none() {
                             changed(Change::Left(v));

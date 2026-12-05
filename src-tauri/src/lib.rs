@@ -160,6 +160,18 @@ fn arrived(app: &AppHandle, v: volumes::Volume) {
     play(app, "slot://insert", json!({ "media": m, "pack": pack }));
 }
 
+/// A volume that was mounted before Slotload started: remembered (so ejecting it animates and
+/// the tray lists it) without playing its insert.
+fn present(app: &AppHandle, v: volumes::Volume) {
+    let st = app.state::<State>();
+    let m = {
+        let packs = st.packs.lock().unwrap();
+        media::finish(media::classify(&v, &packs))
+    };
+    st.current.lock().unwrap().insert(m.mount.clone(), m);
+    refresh_tray(app);
+}
+
 fn left(app: &AppHandle, v: volumes::Volume) {
     let st = app.state::<State>();
     let m = st.current.lock().unwrap().remove(&v.mount.to_string_lossy().to_string());
@@ -343,7 +355,13 @@ fn menu_event(app: &AppHandle, id: &str) {
             } else if let Some(mount) = id.strip_prefix("open:") {
                 let _ = open_volume(mount.into());
             } else if let Some(mount) = id.strip_prefix("eject:") {
-                let _ = eject_volume(mount.into());
+                // Same path as a Finder eject: the volume leaves and the watcher animates it.
+                let mount = mount.to_string();
+                std::thread::spawn(move || {
+                    if let Err(e) = eject_volume(mount.clone()) {
+                        eprintln!("slotload: couldn't eject {mount}: {e}");
+                    }
+                });
             }
         }
     }
@@ -409,6 +427,7 @@ pub fn run() {
 
             let h = app.handle().clone();
             volumes::watch(move |c| match c {
+                volumes::Change::Present(v) => present(&h, v),
                 volumes::Change::Arrived(v) => arrived(&h, v),
                 volumes::Change::Left(v) => left(&h, v),
             });
