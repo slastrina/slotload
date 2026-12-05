@@ -105,7 +105,17 @@ pub fn disc_image(mount: &Path) -> Option<PathBuf> {
 }
 
 pub fn play(emu: &Emulator, iso: &Path) -> Result<(), String> {
-    Command::new(&emu.program).args(&emu.args).arg(iso).spawn().map(|_| ()).map_err(|e| e.to_string())
+    // Its own process with no ties to Slotload's output, so it keeps running whatever Slotload does.
+    use std::process::Stdio;
+    Command::new(&emu.program)
+        .args(&emu.args)
+        .arg(iso)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
