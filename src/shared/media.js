@@ -98,8 +98,12 @@ export function renderMedia(kind, design = {}, opts = {}) {
   if (k === 'umd') {
     root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:110px 110px 24px 24px / 106px 106px 24px 24px;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), inset 0 -8px 14px rgba(0,0,0,0.1), inset 0 6px 10px rgba(255,255,255,0.5), 0 1px 0 rgba(255,255,255,0.4)`));
     root.appendChild(el('div', 'position:absolute;left:9px;top:4px;width:202px;height:202px;border-radius:50%;background:rgba(0,0,0,0.06);box-shadow:inset 0 1px 3px rgba(0,0,0,0.25)'));
-    root.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_CONIC}`));
-    root.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_RAINBOW}`));
+    // The disc and everything printed on it turn together (parts.disc) inside the still shell
+    const disc = el('div', 'position:absolute;inset:0;transform-origin:110px 105px;will-change:transform');
+    disc.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_CONIC}`));
+    disc.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_RAINBOW}`));
+    root.appendChild(disc);
+    parts.disc = disc;
     root.appendChild(el('div', 'position:absolute;left:12px;bottom:7px;width:28px;height:7px;border-radius:4px;background:rgba(0,0,0,0.08);box-shadow:inset 0 1px 1px rgba(0,0,0,0.15)'));
     root.appendChild(el('div', 'position:absolute;right:12px;bottom:7px;width:14px;height:7px;border-radius:4px;background:rgba(0,0,0,0.08);box-shadow:inset 0 1px 1px rgba(0,0,0,0.15)'));
   }
@@ -108,14 +112,14 @@ export function renderMedia(kind, design = {}, opts = {}) {
   const paperCss = lined ? `repeating-linear-gradient(180deg, transparent 0 15px, rgba(70,100,170,0.22) 15px 16px), ${paper}` : paper;
   const label = el('div', `position:absolute;left:${lb.l}%;top:${lb.t}%;width:${lb.w}%;height:${lb.h}%;border-radius:${lb.r};background:${paperCss};overflow:hidden;box-shadow:${lb.shadow}`);
   (design.items || []).forEach((it) => label.appendChild(item(it)));
-  root.appendChild(label);
+  (parts.disc || root).appendChild(label);
   parts.label = label;
 
   if (k === 'umd') {
-    root.appendChild(el('div', 'position:absolute;left:13px;top:8px;width:194px;height:194px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.18);pointer-events:none'));
+    parts.disc.appendChild(el('div', 'position:absolute;left:13px;top:8px;width:194px;height:194px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.18);pointer-events:none'));
     const hub = el('div', 'position:absolute;left:77px;top:72px;width:66px;height:66px;border-radius:50%;background:rgba(244,245,247,0.94);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.15);pointer-events:none');
     hub.appendChild(el('div', 'position:absolute;left:11px;top:11px;width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(0,0,0,0.08)'));
-    root.appendChild(hub);
+    parts.disc.appendChild(hub);
   }
   if (k === 'cd') {
     const hub = el('div', 'position:absolute;left:98px;top:98px;width:104px;height:104px;border-radius:50%;background:rgba(226,231,236,0.5);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.14), 0 0 0 1px rgba(255,255,255,0.35);pointer-events:none');

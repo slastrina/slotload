@@ -11,6 +11,7 @@
 //!   window that plays the animations; it takes clicks only while a dialog is showing
 
 mod calls;
+mod emulator;
 mod focus;
 mod media;
 mod packs;
@@ -180,12 +181,21 @@ fn hub_for(st: &State, mount: &str) -> serde_json::Value {
     json!({ "port": port, "others": others })
 }
 
+/// What a volume is, plus what this computer can do with it (PPSSPP for a UMD).
+fn describe(st: &State, v: &volumes::Volume) -> Media {
+    let mut m = {
+        let packs = st.packs.lock().unwrap();
+        media::finish(media::classify(v, &packs))
+    };
+    if m.kind == "umd" && emulator::disc_image(std::path::Path::new(&m.mount)).is_some() {
+        m.emulator = emulator::find().map(|e| e.name);
+    }
+    m
+}
+
 fn arrived(app: &AppHandle, v: volumes::Volume) {
     let st = app.state::<State>();
-    let m = {
-        let packs = st.packs.lock().unwrap();
-        media::finish(media::classify(&v, &packs))
-    };
+    let m = describe(&st, &v);
     let pack = m.pack.as_ref().and_then(|id| st.packs.lock().unwrap().iter().find(|p| &p.id == id).map(|p| p.manifest.clone()));
     {
         let mut s = st.settings.lock().unwrap();
@@ -203,10 +213,7 @@ fn arrived(app: &AppHandle, v: volumes::Volume) {
 /// the tray lists it) without playing its insert.
 fn present(app: &AppHandle, v: volumes::Volume) {
     let st = app.state::<State>();
-    let m = {
-        let packs = st.packs.lock().unwrap();
-        media::finish(media::classify(&v, &packs))
-    };
+    let m = describe(&st, &v);
     st.current.lock().unwrap().insert(m.mount.clone(), m.clone());
     take_port(&st, &m);
     refresh_tray(app);
@@ -243,6 +250,18 @@ fn launch(mount: String, command: String) -> Result<(), String> {
         c
     };
     c.current_dir(&mount).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Starts PPSSPP on the UMD's disc image. Only the overlay's "Play in PPSSPP" button calls it.
+#[tauri::command]
+async fn play_in_emulator(mount: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let iso = emulator::disc_image(std::path::Path::new(&mount)).ok_or("no disc image on this volume")?;
+        let emu = emulator::find().ok_or("PPSSPP isn't installed")?;
+        emulator::play(&emu, &iso)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -446,7 +465,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![overlay_interactive, overlay_done, launch, open_volume, eject_volume, settings_get])
+        .invoke_handler(tauri::generate_handler![overlay_interactive, overlay_done, launch, play_in_emulator, open_volume, eject_volume, settings_get])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);

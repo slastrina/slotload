@@ -31,7 +31,7 @@ export const SAMPLES = {
   },
   lumen: {
     kind: 'umd', vol: 'LUMEN_RACER', kindLabel: 'UMD', app: 'Lumen Racer', run: '', accent: '#ffd166',
-    caption: 'Disc metadata found, mounts as USB storage', mount: '/Volumes/LUMEN_RACER',
+    caption: 'Disc metadata found, mounts as USB storage', mount: '/Volumes/LUMEN_RACER', emulator: 'PPSSPP',
     umd: { title: 'Lumen Racer', discId: 'UMDX-00417', region: 'Europe', size: '1.42 GB', discVersion: '1.02', firmware: '6.20 or later', parental: 'Level 3', category: 'UMD GAME',
       files: ['UMD9660.ISO', 'metadata.json', 'PARAM.SFO', 'ICON0.PNG', 'PIC1.PNG', 'SND0.AT3'] },
     label: { body: '#e6e7ea', labelBg: '#0d1b2a', lined: false, items: [

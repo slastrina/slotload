@@ -237,7 +237,8 @@ export function buildDevice(kind, media, hub = null) {
     back.appendChild(d);
     // Seated disc and the spindle seen through the door's window
     const seated = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.umd.seated};opacity:0`);
-    seated.appendChild(renderMedia('umd', media.label).el);
+    const seatedUmd = renderMedia('umd', media.label);
+    seated.appendChild(seatedUmd.el);
     back.appendChild(seated);
     const spindleBox = el('div', 'position:absolute;left:610px;top:657px;width:60px;height:60px;opacity:0');
     const spindle = el('div', 'position:relative;width:60px;height:60px;border-radius:50%;background:conic-gradient(from 0deg, #cfd4da, #f4f6f8, #9aa3ad, #eceff2, #c3c9d1, #f7f8fa, #cfd4da);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);will-change:transform');
@@ -246,11 +247,11 @@ export function buildDevice(kind, media, hub = null) {
     spindleBox.appendChild(spindle);
     back.appendChild(spindleBox);
     // The door, hinged at the top, over the flying disc
-    const door = el('div', 'position:absolute;left:566px;top:614px;width:148px;height:154px;border-radius:74px 74px 20px 20px / 72px 72px 20px 20px;background:#2c2f35;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 2px 0 rgba(255,255,255,0.07);transform-origin:50% 0;transform:perspective(700px) rotateX(105deg);-webkit-mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 29px, #000 30px);mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 29px, #000 30px);backface-visibility:visible');
+    const door = el('div', 'position:absolute;left:566px;top:614px;width:148px;height:154px;border-radius:74px 74px 20px 20px / 72px 72px 20px 20px;background:#2c2f35;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 2px 0 rgba(255,255,255,0.07);transform-origin:50% 0;transform:perspective(700px) rotateX(105deg);-webkit-mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 46px, #000 47px);mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 46px, #000 47px);backface-visibility:visible');
     door.appendChild(el('div', 'position:absolute;left:30px;right:30px;bottom:16px;height:1px;background:rgba(255,255,255,0.08)'));
-    door.appendChild(el('div', 'position:absolute;left:41px;top:40px;width:66px;height:66px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,0.1)'));
+    door.appendChild(el('div', 'position:absolute;left:24px;top:23px;width:100px;height:100px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,0.1)'));
     front.appendChild(door);
-    Object.assign(parts, { body: d, led: new Led(led), seated, spindleBox, spin: spindle, door });
+    Object.assign(parts, { body: d, led: new Led(led), seated, spindleBox, spin: spindle, discSpin: seatedUmd.parts.disc, door });
   }
 
   return { back, front, parts };

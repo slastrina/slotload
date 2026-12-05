@@ -51,6 +51,8 @@ pub struct Media {
     /// PSP UMD details, when it's one
     pub umd: Option<Value>,
     pub size: u64,
+    /// An emulator that can play it (PPSSPP for a UMD), when one is installed
+    pub emulator: Option<String>,
 }
 
 pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
@@ -72,6 +74,7 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
         files: list_root(root, 6),
         umd: None,
         size: v.total,
+        emulator: None,
     };
 
     let manifest = read_manifest(root);

@@ -86,7 +86,9 @@ class Scene {
     stage.append(this.back, this.front, this.clip);
     this.flightBox.style.opacity = '0';
     const p = this.dev.parts;
-    this.spinner = p.spin ? new Spinner(p.spin) : null;
+    // Everything that turns: the CD in its well, the UMD's spindle and the disc inside its shell
+    const spins = [p.spin, p.discSpin].filter(Boolean).map((e) => new Spinner(e));
+    this.spinner = spins.length ? { set: (t, a) => spins.forEach((s) => s.set(t, a)), stop: () => spins.forEach((s) => s.stop()) } : null;
     this.jitter = p.body ? new Jitter(p.body) : null;
     this.dropped = false;
   }
@@ -143,11 +145,15 @@ class Scene {
   /** Swap the flying copy for the drive's own seated parts. */
   seat() {
     const p = this.dev.parts;
+    // A UMD starts turning as soon as it's in
+    if (this.kind === 'umd') this.spinner?.set(120, 2.5);
     if (p.seat) p.seat.style.opacity = '1';
     if (p.seated) p.seated.style.opacity = '1';
     if (p.spindleBox) p.spindleBox.style.opacity = '1';
     if (p.wellDisc) play(p.wellDisc, [{ opacity: 0 }, { opacity: 0.85 }], { duration: 300 });
-    if (this.kind === 'usb' || this.kind === 'umd') this.flightBox.style.opacity = '0';
+    // The flying copy hands over to the drive's own seated copy. Hide it at the clip, since the
+    // flight animations hold their last frame (opacity included) on the box itself.
+    if (this.kind === 'usb' || this.kind === 'umd') this.clip.style.visibility = 'hidden';
   }
 
   unseat() {
@@ -155,6 +161,7 @@ class Scene {
     if (p.seat) p.seat.style.opacity = '0';
     if (p.seated) p.seated.style.opacity = '0';
     if (p.wellDisc) p.wellDisc.style.opacity = '0';
+    this.clip.style.visibility = '';
     this.flightBox.style.opacity = '1';
   }
 
@@ -384,9 +391,9 @@ function umdCard(media) {
         ${field('Disc version', u.discVersion, true)}${field('Needs firmware', u.firmware, true)}${field('Parental level', u.parental)}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${(u.files || []).map((f) => `<span class="chip">${esc(f)}</span>`).join('')}</div>
-      <span class="mono muted" style="font-size:11.5px">Read-only · ${esc(media.mount || '')} · open UMD9660.ISO in PPSSPP to play</span>
+      <span class="mono muted" style="font-size:11.5px">Read-only · ${esc(media.mount || '')} · ${media.emulator ? `${esc(media.emulator)} streams it straight from the disc` : 'open UMD9660.ISO in PPSSPP to play'}</span>
     </div>
-    <div class="footer"><button class="btn ghost" data-act="open">Open volume</button><button class="btn solid" data-act="eject">Eject</button></div>`;
+    <div class="footer"><button class="btn ghost" data-act="open">Open volume</button><button class="btn solid" data-act="eject">Eject</button>${media.emulator ? `<button class="btn primary" data-act="emulate">Play in ${esc(media.emulator)}</button>` : ''}</div>`;
   return c;
 }
 
@@ -458,7 +465,22 @@ async function after(s, opts) {
   cardCtl = null;
   if (action === 'eject') return ejectNow(s, opts);
   if (action === 'eject-external') return removed(s);
+  if (action === 'emulate') return emulate(s, opts);
   return finish(s);
+}
+
+/** "Play in PPSSPP": start the emulator on the disc image; the disc stays in. */
+async function emulate(s, opts) {
+  const m = s.media;
+  synth.launch();
+  if (!opts.demo && m.mount) {
+    try { await invoke('play_in_emulator', { mount: m.mount }); }
+    catch (e) { const p = pill('caption', `<span class="dot" style="background:#ff6b6b"></span><span style="font-size:13px">Couldn't start ${esc(m.emulator)}: ${esc(e)}</span>`, 470); await s.sleep(2600); p.remove(); return finish(s, true); }
+  }
+  const p = pill('caption', `<span class="dot" style="background:${esc(m.accent)}"></span><span style="font-size:13px;font-weight:600">Playing ${esc(m.umd?.title || m.vol)}</span><span style="font-size:12.5px;color:#a3a8b1">in ${esc(m.emulator)}</span>`, 470);
+  await s.sleep(1600);
+  p.remove();
+  return finish(s, true);
 }
 
 async function launched(s, opts) {

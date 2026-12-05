@@ -132,7 +132,7 @@ pub fn describe(v: &mut Volume) -> bool {
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn plist_string(plist: &str, key: &str) -> Option<String> {
+pub fn plist_string(plist: &str, key: &str) -> Option<String> {
     let k = format!("<key>{key}</key>");
     let rest = &plist[plist.find(&k)? + k.len()..];
     let rest = rest.trim_start();
