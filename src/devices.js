@@ -374,10 +374,16 @@ export function buildDevice(kind, media, hub = null) {
     // the door, hinged along its bottom edge, over the disc
     const doorFace = el('div', 'position:absolute;inset:0');
     // The door is the UMD's own shape turned over (round end down), hinged along its bottom
-    const door = el('div', 'position:absolute;left:556px;top:574px;width:168px;height:172px;transform-origin:50% 100%;transform:perspective(800px) rotateX(0deg);backface-visibility:visible', `<svg viewBox="0 0 220 222" width="168" height="172" preserveAspectRatio="none" style="display:block;overflow:visible;transform:rotate(180deg)"><defs><linearGradient id="umdDoor" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2e3036"/><stop offset="1" stop-color="#18191d"/></linearGradient></defs>
-      <path d="${UMD_PATH}" fill="url(#umdDoor)" stroke="#0b0c0e" stroke-width="5"/>
+    const door = el('div', 'position:absolute;left:556px;top:574px;width:168px;height:172px;transform-origin:50% 100%;transform:perspective(800px) rotateX(0deg);backface-visibility:visible', `<svg viewBox="0 0 220 222" width="168" height="172" preserveAspectRatio="none" style="display:block;overflow:visible;transform:rotate(180deg)"><defs><linearGradient id="umdDoor" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2e3036"/><stop offset="1" stop-color="#18191d"/></linearGradient>
+        <linearGradient id="umdGlass" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <mask id="umdWindow"><rect x="-10" y="-10" width="240" height="242" fill="#fff"/><circle cx="110" cy="101" r="52" fill="#000"/></mask></defs>
+      <path d="${UMD_PATH}" fill="url(#umdDoor)" stroke="#0b0c0e" stroke-width="5" mask="url(#umdWindow)"/>
       <path d="${UMD_PATH}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
-      <circle cx="110" cy="101" r="78" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="2"/></svg>`);
+      <circle cx="110" cy="101" r="78" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="2"/>
+      <circle cx="110" cy="101" r="52" fill="rgba(18,20,26,0.38)"/>
+      <circle cx="110" cy="101" r="52" fill="url(#umdGlass)"/>
+      <circle cx="110" cy="101" r="53.5" fill="none" stroke="#0b0c0e" stroke-width="3"/>
+      <circle cx="110" cy="101" r="51" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/></svg>`);
     door.appendChild(el('div', 'position:absolute;left:66px;top:12px;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,0.08)'));
     doorFace.appendChild(door);
     front.appendChild(doorFace);
