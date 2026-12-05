@@ -2,7 +2,7 @@
 // with a UMD door. Drawn in the design's 1280x800 stage coordinates, with the flight paths
 // (insert and eject keyframes) taken from the design so the motion matches it exactly.
 
-import { renderMedia } from './shared/media.js';
+import { renderMedia, TETHERED } from './shared/media.js';
 import { Led } from './shared/motion.js';
 
 function el(tag, style, html) {
@@ -50,6 +50,32 @@ export function usbFlight(hub) {
     out: { ...f.out, frames: f.out.frames.map((k) => ({ ...k, transform: shift(k.transform, dx) })) },
     seated: shift(f.seated, dx),
   };
+}
+
+/** A cable's USB plug, its metal end down in a hub port at `cx` (clipped by the port). */
+export function plug(cx) {
+  const p = el('div', `position:absolute;left:${cx - 17}px;top:654px;width:34px;height:62px`);
+  p.appendChild(el('div', 'position:absolute;left:3px;top:0;width:28px;height:36px;border-radius:7px 7px 4px 4px;background:linear-gradient(90deg, #2f3238, #4a4e56 45%, #2a2d33);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06)'));
+  p.appendChild(el('div', 'position:absolute;left:6px;top:34px;width:22px;height:28px;border-radius:2px;background:linear-gradient(90deg, #9ea4ab, #e3e6ea 45%, #b3b9c0)'));
+  p.appendChild(el('div', 'position:absolute;left:14px;top:-40px;width:6px;height:42px;border-radius:3px;background:#2a2c31'));
+  return p;
+}
+
+/** The cable of a device plugged in earlier, curling off towards the left of the desk. */
+function cableStub(cx) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '1280');
+  svg.setAttribute('height', '800');
+  svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible';
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', `M ${cx} 616 C ${cx} 560, ${cx - 60} 540, ${cx - 140} 548`);
+  path.setAttribute('stroke', '#2a2c31');
+  path.setAttribute('stroke-width', '6');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke-linecap', 'round');
+  svg.appendChild(path);
+  return svg;
 }
 
 export const FLIGHT = {
@@ -276,21 +302,39 @@ export function buildDevice(kind, media, hub = null) {
     // Sticks are drawn above the hub but clipped to the ports.
     const plugged = el('div', 'position:absolute;left:0;top:0;width:1280px;height:708px;overflow:hidden');
     for (const o of others) {
-      const h = el('div', `position:absolute;left:640px;top:330px;transform:${shift(FLIGHT.usb.seated, L.center(o.port) - 640)}`);
-      h.appendChild(renderMedia('usb', o.label, { led: true }).el);
-      plugged.appendChild(h);
+      if (TETHERED.has(o.kind)) {
+        // Another cabled device: its plug in the port, the cable heading off the desk
+        const cx = L.center(o.port);
+        plugged.appendChild(cableStub(cx));
+        plugged.appendChild(plug(cx));
+      } else {
+        const h = el('div', `position:absolute;left:640px;top:330px;transform:${shift(FLIGHT.usb.seated, L.center(o.port) - 640)}`);
+        h.appendChild(renderMedia('usb', o.label, { led: true }).el);
+        plugged.appendChild(h);
+      }
       portLeds[o.port]?.steady(true);
     }
     back.appendChild(plugged);
     if (others.length) hubLedC.steady(true);
-    // This stick once seated
-    const seat = el('div', 'position:absolute;left:0;top:0;width:1280px;height:708px;overflow:hidden;opacity:0');
-    const holder = el('div', `position:absolute;left:640px;top:330px;transform:${shift(FLIGHT.usb.seated, port == null ? 0 : L.center(port) - 640)}`);
-    const stick = renderMedia('usb', media.label);
-    holder.appendChild(stick.el);
-    seat.appendChild(holder);
-    back.appendChild(seat);
-    Object.assign(parts, { body: d, hubLed: hubLedC, others: others.length, portLed: port == null ? null : portLeds[port], seat, stickLed: new Led(stick.parts.led, { on: '#7dffb0', off: '#2a3b31', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
+    if (TETHERED.has(media.kind)) {
+      // A cabled device: its plug goes into the port (the device and cable are the scene's)
+      const cx = L.center(port ?? 0);
+      const p = plug(cx);
+      p.style.opacity = '0';
+      const portClip = el('div', 'position:absolute;left:0;top:0;width:1280px;height:708px;overflow:hidden');
+      portClip.appendChild(p);
+      back.appendChild(portClip);
+      Object.assign(parts, { body: d, hubLed: hubLedC, others: others.length, portLed: port == null ? null : portLeds[port], plug: p, portX: cx, layout: L });
+    } else {
+      // This stick once seated
+      const seat = el('div', 'position:absolute;left:0;top:0;width:1280px;height:708px;overflow:hidden;opacity:0');
+      const holder = el('div', `position:absolute;left:640px;top:330px;transform:${shift(FLIGHT.usb.seated, port == null ? 0 : L.center(port) - 640)}`);
+      const stick = renderMedia('usb', media.label);
+      holder.appendChild(stick.el);
+      seat.appendChild(holder);
+      back.appendChild(seat);
+      Object.assign(parts, { body: d, hubLed: hubLedC, others: others.length, portLed: port == null ? null : portLeds[port], seat, stickLed: new Led(stick.parts.led, { on: '#7dffb0', off: '#2a3b31', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
+    }
   }
 
   if (kind === 'umd') {

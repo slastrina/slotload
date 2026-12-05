@@ -1,7 +1,7 @@
 {
   "id": "ipod",
-  "name": "iPod",
-  "base": "usb",
+  "name": "Music player",
+  "base": "player",
   "priority": 6,
   "accent": "#d6d9df",
   "caption": "Music library (disk mode)",
@@ -12,16 +12,16 @@
   },
   "label": {
     "body": "#e8e8e4",
-    "labelBg": "#f4f5f7",
+    "labelBg": "#dfe6ee",
     "lined": false,
     "items": [
       {
         "id": "a1",
         "type": "art",
         "art": "note",
-        "x": 26,
-        "y": 6,
-        "w": 48,
+        "x": 38,
+        "y": 8,
+        "w": 24,
         "color": "#16181c"
       },
       {
@@ -31,10 +31,10 @@
         "font": "grotesk",
         "weight": 700,
         "size": 15,
-        "fitWidth": 84,
+        "fitWidth": 108,
         "color": "#16181c",
         "x": 4,
-        "y": 52,
+        "y": 54,
         "w": 92,
         "align": "center"
       },
@@ -44,12 +44,12 @@
         "text": "DISK MODE",
         "font": "mono",
         "size": 8,
-        "color": "#16181c",
+        "color": "#4d525b",
         "x": 4,
-        "y": 72,
+        "y": 76,
         "w": 92,
         "align": "center",
-        "ls": "0.1em"
+        "ls": "0.12em"
       }
     ]
   }

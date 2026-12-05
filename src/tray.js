@@ -93,11 +93,14 @@ function render() {
     txt.className = 'txt';
     txt.innerHTML = `<b>${esc(m.vol)}</b><span>${esc(kindLine(m))}</span>`;
     row.appendChild(txt);
-    const b = document.createElement('button');
-    b.className = 'eject';
-    b.textContent = 'Eject';
-    b.addEventListener('click', () => { b.disabled = true; b.textContent = 'Ejecting…'; act(`eject:${m.mount}`); });
-    row.appendChild(b);
+    // A phone isn't a drive: there's nothing to eject, you just unplug it
+    if (!m.mount.startsWith('usb:')) {
+      const b = document.createElement('button');
+      b.className = 'eject';
+      b.textContent = 'Eject';
+      b.addEventListener('click', () => { b.disabled = true; b.textContent = 'Ejecting…'; act(`eject:${m.mount}`); });
+      row.appendChild(b);
+    }
     drives.appendChild(row);
   }
   fit();

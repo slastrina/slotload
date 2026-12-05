@@ -36,6 +36,9 @@ const DEMO_INFO = {
   holiday: ['Camera card', 'SD card · photos'],
   backup97: ['Backup 97', 'Zip disk · files'],
   cinema: ['Summer Reels', 'DVD · home movies'],
+  pocket: ['Music player', 'Cabled into the hub'],
+  phone: ['Phone', 'iPhone or Android, over USB'],
+  ereader: ['E-reader', 'Cabled into the hub'],
 };
 
 /** A piece of media drawn to fit a box. */
@@ -227,7 +230,7 @@ function render() {
       else box.innerHTML = `<span class="dot" style="background:${esc(p.accent)}"></span>`;
     }
     const k = document.getElementById('kinds');
-    const KINDS = [['floppy', '3.5" floppy', '1.44 MB disks'], ['zip', 'Zip disk', 'Iomega 100 / 250'], ['cd', 'CD-ROM', 'Optical, up to 900 MB'], ['dvd', 'DVD', 'Optical, up to 8.5 GB'], ['bd', 'Blu-ray', 'Optical, bigger'], ['sd', 'SD card', 'Card readers'], ['usb', 'USB drive', 'Into the hub'], ['umd', 'PSP UMD', 'PSP UMD streamer']];
+    const KINDS = [['floppy', '3.5" floppy', '1.44 MB disks'], ['zip', 'Zip disk', 'Iomega 100 / 250'], ['cd', 'CD-ROM', 'Optical, up to 900 MB'], ['dvd', 'DVD', 'Optical, up to 8.5 GB'], ['bd', 'Blu-ray', 'Optical, bigger'], ['sd', 'SD card', 'Card readers'], ['usb', 'USB drive', 'Into the hub'], ['umd', 'PSP UMD', 'PSP UMD streamer'], ['player', 'Music player', 'Cable into the hub'], ['reader', 'E-reader', 'Cable into the hub'], ['phone', 'Phone or tablet', 'iPhone, iPad, Android']];
     for (const [kind, name, sub] of KINDS) {
       const d = document.createElement('div');
       d.className = 'kind';

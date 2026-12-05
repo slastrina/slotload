@@ -2,7 +2,7 @@
 // event the Rust side sends, one at a time, and shows the card that follows (Run?, files, UMD
 // details). The window is click-through except while a card is up.
 
-import { driveOf, renderMedia } from './shared/media.js';
+import { driveOf, renderMedia, DIMS, TETHERED } from './shared/media.js';
 import { Synth } from './shared/sound.js';
 import { play, springFrames, sleep, Token, Spinner, Jitter, lerp, reduced } from './shared/motion.js';
 import { buildDevice, FLIGHT, usbFlight } from './devices.js';
@@ -444,6 +444,183 @@ function umdCard(media) {
   return c;
 }
 
+// ---------------------------------------------------------- cabled devices
+
+/**
+ * A device that comes with a cable (a music player, an e-reader, a phone): it pops up, settles
+ * on the desk beside the hub, the cable runs across and its plug clicks into a port. Same
+ * interface as Scene, so the cards and the eject sequences work with either.
+ */
+class TetherScene {
+  constructor(media, hub = null) {
+    this.media = media;
+    this.kind = media.kind;
+    if (hub?.port == null) hub = { port: 0, others: [] };
+    this.token = new Token();
+    this.dev = buildDevice('usb', media, hub);
+    this.back = el('div', 'position:absolute;inset:0;z-index:12;pointer-events:none');
+    this.front = el('div', 'position:absolute;inset:0;z-index:13;pointer-events:none');
+    const p = this.dev.parts;
+    // Where it rests: on the desk to the left of the hub, its bottom level with the hub's top
+    const d = DIMS[this.kind];
+    this.scale = this.kind === 'phone' ? 0.55 : 0.58;
+    const L = p.layout;
+    this.rest = { x: Math.max(110, L.left - 120), y: 700 - (d.h * this.scale) / 2 - 6 };
+    // The cable: from the device's connector, drooping behind the hub, up into the plug
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '1280');
+    svg.setAttribute('height', '800');
+    svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible';
+    const x0 = this.rest.x, y0 = 700 - 6, x1 = p.portX, y1 = 614;
+    const dPath = `M ${x0} ${y0} C ${x0} ${y0 + 70}, ${x1 - 40} ${y1 - 90}, ${x1} ${y1}`;
+    this.cable = document.createElementNS(ns, 'path');
+    this.cable.setAttribute('d', dPath);
+    this.cable.setAttribute('stroke', '#2a2c31');
+    this.cable.setAttribute('stroke-width', '6');
+    this.cable.setAttribute('fill', 'none');
+    this.cable.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(this.cable);
+    this.back.appendChild(svg);
+    this.back.appendChild(this.dev.back);
+    this.front.appendChild(this.dev.front);
+    this.len = 0;
+    // The device itself, over the hub
+    this.box = el('div', 'position:absolute;left:640px;top:330px;opacity:0;will-change:transform;filter:drop-shadow(0 22px 28px rgba(0,0,0,0.5))');
+    this.drawn = renderMedia(this.kind, media.label);
+    this.box.appendChild(this.drawn.el);
+    this.front.appendChild(this.box);
+    stage.append(this.back, this.front);
+    this.len = this.cable.getTotalLength();
+    this.cable.style.strokeDasharray = `${this.len}`;
+    this.cable.style.strokeDashoffset = `${this.len}`;
+    this.dropped = false;
+    this.spinner = null;
+  }
+
+  sleep(ms) { return sleep(ms, this.token); }
+  restTransform() { return `translate(-50%,-50%) translate(${this.rest.x - 640}px, ${this.rest.y - 330}px) scale(${this.scale})`; }
+
+  async present() {
+    dimTo(0.62);
+    riseDevice([this.back, this.front]);
+    synth.pop();
+    this.box.style.opacity = '1';
+    const [frames, duration] = springFrames((p) => ({ transform: `translate(-50%,-50%) scale(${lerp(0.2, 1, p)}) rotate(${lerp(-8, 0, Math.min(1.15, p))}deg)`, opacity: Math.min(1, p * 1.8) }), { stiffness: 170, damping: 13 });
+    play(this.box, frames, { duration });
+    await this.sleep(350);
+    const m = this.media;
+    this.caption = pill('caption', `<span class="dot" style="background:${esc(m.accent)}"></span><span style="font-size:13px;font-weight:600">${esc(m.kindLabel)} plugged in</span><span style="font-size:12.5px;color:#a3a8b1">${esc(m.caption)}</span>`);
+    return this.sleep(800);
+  }
+
+  async insert() {
+    this.caption?.remove();
+    // Down onto the desk beside the hub
+    await play(this.box, [{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: this.restTransform() }], { duration: 750, easing: 'cubic-bezier(.45,0,.3,1)' });
+    // The cable runs to the hub, and the plug clicks in
+    await play(this.cable, [{ strokeDashoffset: this.len }, { strokeDashoffset: 0 }], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)' });
+    const p = this.dev.parts;
+    p.plug.style.opacity = '1';
+    setTimeout(() => !this.token.cancelled && synth.usbIn(), 120);
+    await play(p.plug, [{ transform: 'translateY(-18px)' }, { transform: 'translateY(2px)', offset: 0.8 }, { transform: 'translateY(0)' }], { duration: 260, easing: 'cubic-bezier(.5,0,.6,1)' });
+    p.portLed?.steady(true);
+    p.hubLed?.steady(true);
+    // The screen wakes
+    play(this.drawn.parts.label, [{ filter: 'brightness(0.35)' }, { filter: 'brightness(1)' }], { duration: 500, easing: 'ease-out' });
+    return this.sleep(250);
+  }
+
+  seat() {
+    this.box.style.opacity = '1';
+    this.box.animate([{ transform: this.restTransform() }], { duration: 0, fill: 'forwards' });
+    this.cable.style.strokeDashoffset = '0';
+    this.dev.parts.plug.style.opacity = '1';
+    this.dev.parts.portLed?.steady(true);
+    this.dev.parts.hubLed?.steady(true);
+  }
+
+  async read(status) {
+    const readout = status.el.querySelector('.readout');
+    const m = this.media;
+    readout.textContent = `Connecting to ${m.vol}`;
+    const led = this.dev.parts.portLed;
+    let on = false;
+    const iv = setInterval(() => { on = !on; led?.set(on); }, 120);
+    await this.sleep(700);
+    readout.textContent = this.kind === 'phone' ? `Connected · ${m.vol}` : `Mounting ${m.vol}${m.fs ? ' · ' + m.fs : ''}`;
+    await this.sleep(800);
+    clearInterval(iv);
+    led?.steady(true);
+  }
+
+  async ejectOut() {
+    synth.eject('usb');
+    const p = this.dev.parts;
+    p.portLed?.steady(false);
+    if (!p.others) p.hubLed?.steady(false);
+    await play(p.plug, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-20px)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    p.plug.style.opacity = '0';
+    play(this.cable, [{ strokeDashoffset: 0 }, { strokeDashoffset: this.len }], { duration: 500, easing: 'cubic-bezier(.4,0,.6,1)' });
+    await play(this.box, [{ transform: this.restTransform(), opacity: 1 }, { transform: `translate(-50%,-50%) translate(${this.rest.x - 640}px, ${this.rest.y - 330 - 140}px) scale(${this.scale * 1.08})`, opacity: 0 }], { duration: 700, delay: 250, easing: 'cubic-bezier(.3,.6,.3,1)' });
+  }
+
+  async drop(delay = 0) {
+    if (this.dropped) return;
+    this.dropped = true;
+    await dropDevice([this.back, this.front], delay);
+  }
+
+  async rise() {
+    if (!this.dropped) return;
+    this.dropped = false;
+    await riseDevice([this.back, this.front]);
+  }
+
+  dispose() {
+    this.token.cancel();
+    this.back.remove();
+    this.front.remove();
+    this.caption?.remove();
+  }
+}
+
+async function tetherInsertSeq(media, opts, hub) {
+  const s = new TetherScene(media, hub);
+  scene = s;
+  await s.present();
+  if (s.token.cancelled) return;
+  await s.insert();
+  if (s.token.cancelled) return;
+  if (s.gone) return removed(s);
+  const status = pill('status', '<span class="dot blink" style="width:7px;height:7px;background:#7dffb0"></span><span class="readout"></span>');
+  await s.read(status);
+  status.remove();
+  if (s.gone) return removed(s);
+  // A phone has no drive to open: it says hello and steps aside
+  if (media.kind === 'phone') {
+    const p = pill('caption', `<span class="dot" style="background:${esc(media.accent)}"></span><span style="font-size:13px;font-weight:600">${esc(media.vol)}</span><span style="font-size:12.5px;color:#a3a8b1">${esc(media.kindLabel)} connected</span>`, 470);
+    dimTo(0.4);
+    await s.sleep(1600);
+    p.remove();
+    return finish(s);
+  }
+  await after(s, opts);
+}
+
+async function tetherEjectSeq(media, hub) {
+  if (media.mount && ejecting.delete(media.mount)) return;
+  const s = new TetherScene(media, hub);
+  scene = s;
+  s.seat();
+  dimTo(0.62);
+  await riseDevice([s.back, s.front]);
+  await s.sleep(250);
+  await s.ejectOut();
+  await s.drop();
+  await finish(s, true);
+}
+
 // ------------------------------------------------------------- sequences
 
 let scene = null;          // the visit on screen
@@ -451,6 +628,7 @@ let cardCtl = null;        // its card, if one is up
 const ejecting = new Set(); // mounts we're ejecting ourselves (their removal event is expected)
 
 async function insertSeq(media, opts, hub) {
+  if (TETHERED.has(media.kind)) return tetherInsertSeq(media, opts, hub);
   const s = new Scene(media, hub);
   scene = s;
   await s.present();
@@ -595,6 +773,7 @@ async function finish(s, alreadyDropped = false) {
 
 /** A volume left without us ejecting it: show it coming out of its drive. */
 async function ejectSeq(media, hub) {
+  if (TETHERED.has(media.kind)) return tetherEjectSeq(media, hub);
   if (media.mount && ejecting.delete(media.mount)) return;
   const s = new Scene(media, hub);
   scene = s;
@@ -650,8 +829,8 @@ function onInsert({ media, pack, hub, sound, askBeforeLaunch }, demo = false) {
     configure({ sound: sound && media.insertSound !== false });
     const opts = { askBeforeLaunch, demo };
     // A pack on a built-in drive plays its choreography; any other pack draws its own
-    if (pack?.base && FLIGHT[driveOf(pack.base)]) media = { ...media, kind: pack.base };
-    else if (pack && !FLIGHT[driveOf(media.kind)]) return runPack({ stage, media, pack, synth, opts, dimTo, showCard, filesCard, invoke });
+    if (pack?.base && (FLIGHT[driveOf(pack.base)] || TETHERED.has(pack.base))) media = { ...media, kind: pack.base };
+    else if (pack && !FLIGHT[driveOf(media.kind)] && !TETHERED.has(media.kind)) return runPack({ stage, media, pack, synth, opts, dimTo, showCard, filesCard, invoke });
     return insertSeq(media, opts, hub);
   }, !demo && media.mount ? { insert: media.mount } : null);
 }
@@ -673,8 +852,8 @@ function onEject({ media, pack, hub, sound }) {
   enqueue(async () => {
     configure({ sound: sound && media.insertSound !== false });
     // A pack on a built-in drive plays its choreography; any other pack draws its own
-    if (pack?.base && FLIGHT[driveOf(pack.base)]) media = { ...media, kind: pack.base };
-    else if (pack && !FLIGHT[driveOf(media.kind)]) return runPack({ stage, media, pack, synth, opts: { eject: true }, dimTo, showCard, filesCard, invoke });
+    if (pack?.base && (FLIGHT[driveOf(pack.base)] || TETHERED.has(pack.base))) media = { ...media, kind: pack.base };
+    else if (pack && !FLIGHT[driveOf(media.kind)] && !TETHERED.has(media.kind)) return runPack({ stage, media, pack, synth, opts: { eject: true }, dimTo, showCard, filesCard, invoke });
     return ejectSeq(media, hub);
   });
 }

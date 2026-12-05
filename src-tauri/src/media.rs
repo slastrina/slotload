@@ -20,7 +20,7 @@ use std::path::Path;
 
 const MAX_IMAGE: u64 = 2 * 1024 * 1024;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Media {
     /// "floppy" | "cd" | "usb" | "umd", or a pack id
@@ -209,6 +209,9 @@ pub fn kind_label(kind: &str) -> &'static str {
         "umd" => "UMD",
         "zip" => "Zip disk",
         "sd" => "SD card",
+        "player" => "Music player",
+        "reader" => "E-reader",
+        "phone" => "Phone",
         _ => "USB drive",
     }
 }
@@ -222,6 +225,9 @@ fn accent_for(kind: &str) -> &'static str {
         "umd" => "#ffd166",
         "zip" => "#5ad1c4",
         "sd" => "#7fe3ff",
+        "player" => "#d6d9df",
+        "reader" => "#ffb547",
+        "phone" => "#9fb0ff",
         _ => "#ffb547",
     }
 }
@@ -434,6 +440,9 @@ fn default_label(m: &Media) -> Value {
         "umd" => ("#e6e7ea", "#0d1b2a", "#e8f4ff"),
         "zip" => ("#2a3550", "#f4f1e8", "#1f2a44"),
         "sd" => ("#1d1f24", "#2f6fed", "#ffffff"),
+        "player" => ("#e8e8e4", "#dfe6ee", "#16181c"),
+        "reader" => ("#2b2c30", "#e9e6dc", "#2b2b2b"),
+        "phone" => ("#1d1f24", "#2a3b6b", "#ffffff"),
         _ => (stick, "#ffffff", "#16181c"),
     };
     let font = if k == "floppy" || k == "zip" { "marker" } else { "grotesk" };
@@ -443,6 +452,9 @@ fn default_label(m: &Media) -> Value {
         "zip" => (8, 22, 84, "left", 150.0, 20.0),
         "usb" => (4, 40, 92, "center", 84.0, 15.0),
         "sd" => (6, 30, 88, "center", 88.0, 15.0),
+        "player" => (5, 38, 90, "center", 108.0, 15.0),
+        "reader" => (8, 40, 84, "center", 110.0, 18.0),
+        "phone" => (6, 30, 88, "center", 112.0, 16.0),
         _ => (10, 66, 80, "center", 190.0, 20.0),
     };
     let size = fit_size(&m.vol, width, max, 8.0);
@@ -498,6 +510,26 @@ pub fn human(bytes: u64) -> String {
 }
 
 /// Fills in the accent from the kind when nothing set one.
+/// A phone or tablet on USB: no drive, so no files, label or launch; just its name.
+pub fn phone(name: &str, id: &str) -> Media {
+    let tablet = name.to_lowercase().contains("ipad") || name.to_lowercase().contains("tab");
+    let mut m = Media {
+        kind: "phone".into(),
+        mount: format!("usb:{id}"),
+        vol: name.to_string(),
+        kind_label: if tablet { "Tablet".into() } else { "Phone".into() },
+        accent: accent_for("phone").into(),
+        caption: "Connected over USB".into(),
+        device_id: format!("usb:{id}"),
+        insert_sound: true,
+        ask_before_launch: true,
+        signature: "none".into(),
+        ..Default::default()
+    };
+    m.label = default_label(&m);
+    m
+}
+
 pub fn finish(mut m: Media) -> Media {
     if m.accent == "#9aa0aa" && m.pack.is_none() {
         m.accent = accent_for(&m.kind).into();

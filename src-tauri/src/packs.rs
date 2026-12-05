@@ -117,7 +117,7 @@ pub fn load(bundled: Option<&Path>, user: &Path) -> (Vec<Pack>, Vec<String>) {
 }
 
 /// The built-in kinds; pack ids can't take these names.
-pub const BUILT_IN: [&str; 8] = ["floppy", "cd", "dvd", "bd", "usb", "umd", "zip", "sd"];
+pub const BUILT_IN: [&str; 11] = ["floppy", "cd", "dvd", "bd", "usb", "umd", "zip", "sd", "player", "reader", "phone"];
 
 fn load_one(dir: &Path, source: &str) -> Result<Pack, String> {
     let text = fs::read_to_string(dir.join("pack.json")).map_err(|e| e.to_string())?;

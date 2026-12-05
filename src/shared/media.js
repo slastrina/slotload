@@ -9,7 +9,14 @@ export const DIMS = {
   umd: { w: 220, h: 222, lb: { l: 6.818, t: 4.505, w: 86.364, h: 85.586, r: '50%', shadow: 'none' } },
   zip: { w: 230, h: 236, lb: { l: 10, t: 22, w: 80, h: 40, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
   sd: { w: 128, h: 168, lb: { l: 9, t: 7, w: 82, h: 58, r: '4px', shadow: 'none' } },
+  // Devices that come with a cable: a music player, an e-reader and a phone (no branding)
+  player: { w: 150, h: 250, lb: { l: 10, t: 6, w: 80, h: 42, r: '6px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.25)' } },
+  reader: { w: 170, h: 240, lb: { l: 9, t: 7, w: 82, h: 76, r: '3px', shadow: 'inset 0 1px 3px rgba(0,0,0,0.25)' } },
+  phone: { w: 140, h: 284, lb: { l: 5, t: 3, w: 90, h: 94, r: '18px', shadow: 'none' } },
 };
+
+/** Kinds that sit on the desk with a cable into the hub, rather than going into a slot. */
+export const TETHERED = new Set(['player', 'reader', 'phone']);
 // DVDs and Blu-rays are drawn like CDs, with their own disc surface
 DIMS.dvd = DIMS.cd;
 DIMS.bd = DIMS.cd;
@@ -82,7 +89,7 @@ export function renderMedia(kind, design = {}, opts = {}) {
   const variant = DIMS[kind] ? kind : 'floppy';
   const k = driveOf(variant);
   const d = DIMS[variant];
-  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea', zip: '#2a3550', sd: '#1d1f24' }[k];
+  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea', zip: '#2a3550', sd: '#1d1f24', player: '#e8e8e4', reader: '#2b2c30', phone: '#1d1f24' }[k];
   const paper = design.labelBg || '#fbf8ef';
   const lined = (design.lined ?? true) && k === 'floppy';
   const root = el('div', `position:relative;width:${d.w}px;height:${d.h}px;font-family:Inter,sans-serif;color:#1b1c1f`);
@@ -115,6 +122,26 @@ export function renderMedia(kind, design = {}, opts = {}) {
     root.appendChild(el('div', 'position:absolute;left:8%;right:8%;top:66%;height:24%;border-radius:6px;background:repeating-linear-gradient(90deg, rgba(0,0,0,0.22) 0 3px, rgba(255,255,255,0.05) 3px 9px)'));
     root.appendChild(el('div', `position:absolute;left:8%;top:5%;font:700 13px/1 'Space Grotesk',sans-serif;letter-spacing:0.06em;color:rgba(255,255,255,0.75)`, 'Z'));
     root.appendChild(el('div', 'position:absolute;right:7%;top:5%;width:12px;height:12px;border-radius:2px;background:rgba(0,0,0,0.45)'));
+  }
+  if (k === 'player') {
+    // A pocket music player: screen above a round control pad, the connector at the bottom
+    root.appendChild(el('div', `position:absolute;inset:0;border-radius:22px;background:linear-gradient(160deg, ${body}, ${body} 55%, rgba(0,0,0,0.12)), ${body};box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -10px 18px rgba(0,0,0,0.12)`));
+    root.appendChild(el('div', 'position:absolute;left:8%;top:4.5%;width:84%;height:45%;border-radius:8px;background:#111;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.3)'));
+    const pad = el('div', 'position:absolute;left:50%;top:73%;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;background:radial-gradient(circle at 50% 35%, rgba(255,255,255,0.9), rgba(0,0,0,0.05) 70%), #f1f1ee;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.15)');
+    pad.appendChild(el('div', 'position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:#e9e9e5;box-shadow:inset 0 1px 2px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)'));
+    root.appendChild(pad);
+    root.appendChild(el('div', 'position:absolute;left:41%;bottom:1.5%;width:18%;height:2.4%;border-radius:2px;background:rgba(0,0,0,0.35)'));
+  }
+  if (k === 'reader') {
+    // An e-reader: a plain bezel round a paper-grey screen
+    root.appendChild(el('div', `position:absolute;inset:0;border-radius:14px;background:${body};box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 -8px 14px rgba(0,0,0,0.25)`));
+    root.appendChild(el('div', 'position:absolute;left:41%;bottom:1.5%;width:18%;height:2.2%;border-radius:2px;background:rgba(0,0,0,0.5)'));
+  }
+  if (k === 'phone') {
+    // A phone: thin frame, the screen nearly edge to edge, side buttons
+    root.appendChild(el('div', 'position:absolute;left:-2px;top:22%;width:3px;height:9%;border-radius:2px;background:#3a3d44'));
+    root.appendChild(el('div', 'position:absolute;right:-2px;top:28%;width:3px;height:14%;border-radius:2px;background:#3a3d44'));
+    root.appendChild(el('div', `position:absolute;inset:0;border-radius:26px;background:${body};box-shadow:inset 0 0 0 2px #3a3d44, inset 0 0 0 4px #0c0d10`));
   }
   if (k === 'sd') {
     // The label side of a card held to go in: the contact edge (with its clipped corner) at the
@@ -158,6 +185,11 @@ export function renderMedia(kind, design = {}, opts = {}) {
   (parts.disc || root).appendChild(label);
   parts.label = label;
 
+  if (k === 'phone') {
+    // the camera pill and the home bar, over the screen
+    root.appendChild(el('div', 'position:absolute;left:38%;top:5%;width:24%;height:3.4%;border-radius:999px;background:#0b0c0e;pointer-events:none'));
+    root.appendChild(el('div', 'position:absolute;left:34%;bottom:4%;width:32%;height:1.2%;border-radius:999px;background:rgba(255,255,255,0.75);pointer-events:none'));
+  }
   if (k === 'umd') {
     parts.disc.appendChild(el('div', 'position:absolute;left:13px;top:8px;width:194px;height:194px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.18);pointer-events:none'));
     const hub = el('div', 'position:absolute;left:77px;top:72px;width:66px;height:66px;border-radius:50%;background:rgba(244,245,247,0.94);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.15);pointer-events:none');

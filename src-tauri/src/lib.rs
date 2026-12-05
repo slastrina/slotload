@@ -22,6 +22,7 @@ mod packs;
 mod settings;
 mod signing;
 mod updates;
+mod usbdev;
 mod volumes;
 
 use media::Media;
@@ -175,12 +176,15 @@ fn play(app: &AppHandle, event: &str, payload: serde_json::Value) {
 // ------------------------------------------------------------------- media
 
 /// Plays in the USB hub: plain USB drives and packs built on the USB drive.
+/// Plugs into the hub: USB sticks, and the devices that come with a cable (music players,
+/// e-readers, phones), directly or as a pack's base.
 fn uses_hub(st: &State, m: &Media) -> bool {
-    if m.kind == "usb" {
+    const HUB: [&str; 4] = ["usb", "player", "reader", "phone"];
+    if HUB.contains(&m.kind.as_str()) {
         return true;
     }
     let packs = st.packs.lock().unwrap();
-    m.pack.as_ref().and_then(|id| packs.iter().find(|p| &p.id == id)).and_then(|p| p.base.as_deref()) == Some("usb")
+    m.pack.as_ref().and_then(|id| packs.iter().find(|p| &p.id == id)).and_then(|p| p.base.as_deref()).is_some_and(|b| HUB.contains(&b))
 }
 
 fn take_port(st: &State, m: &Media) {
@@ -203,7 +207,7 @@ fn hub_for(st: &State, mount: &str) -> serde_json::Value {
     let others: Vec<_> = ports
         .iter()
         .filter(|(m, _)| m.as_str() != mount)
-        .filter_map(|(m, p)| current.get(m).map(|c| json!({ "port": p, "vol": c.vol, "label": c.label })))
+        .filter_map(|(m, p)| current.get(m).map(|c| json!({ "port": p, "vol": c.vol, "label": c.label, "kind": c.look.clone().unwrap_or_else(|| c.kind.clone()) })))
         .collect();
     json!({ "port": port, "others": others })
 }
@@ -236,8 +240,13 @@ fn describe(st: &State, v: &volumes::Volume) -> Media {
 }
 
 fn arrived(app: &AppHandle, v: volumes::Volume) {
+    let m = describe(&app.state::<State>(), &v);
+    show_media(app, m);
+}
+
+/// Something new is plugged in: remember it, give it a hub port if it needs one, play it.
+fn show_media(app: &AppHandle, m: Media) {
     let st = app.state::<State>();
-    let m = describe(&st, &v);
     let pack = m.pack.as_ref().and_then(|id| st.packs.lock().unwrap().iter().find(|p| &p.id == id).map(|p| p.manifest.clone()));
     {
         let mut s = st.settings.lock().unwrap();
@@ -262,8 +271,12 @@ fn present(app: &AppHandle, v: volumes::Volume) {
 }
 
 fn left(app: &AppHandle, v: volumes::Volume) {
+    leave(app, v.mount.to_string_lossy().to_string());
+}
+
+/// Something was unplugged or ejected: free its port and play it leaving.
+fn leave(app: &AppHandle, mount: String) {
     let st = app.state::<State>();
-    let mount = v.mount.to_string_lossy().to_string();
     // The hub as it was, with this stick still in its port, then free the port.
     let hub = hub_for(&st, &mount);
     st.ports.lock().unwrap().remove(&mount);
@@ -851,7 +864,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         menu.append(&PredefinedMenuItem::separator(app)?)?;
     }
     menu.append(&MenuItem::with_id(app, "status", format!("Slotload · {}", status_line(&st)), false, None::<&str>)?)?;
-    for (mount, m) in st.current.lock().unwrap().iter() {
+    for (mount, m) in st.current.lock().unwrap().iter().filter(|(k, _)| !k.starts_with("usb:")) {
         menu.append(&MenuItem::with_id(app, format!("eject:{mount}"), format!("Eject {} ({})", m.vol, m.kind_label), true, None::<&str>)?)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
@@ -1026,6 +1039,19 @@ pub fn run() {
                 volumes::Change::Present(v) => present(&h, v),
                 volumes::Change::Arrived(v) => arrived(&h, v),
                 volumes::Change::Left(v) => left(&h, v),
+            });
+            // Phones and tablets: USB devices that never mount as a drive
+            let h = app.handle().clone();
+            usbdev::watch(move |c| match c {
+                usbdev::Change::Present(d) => {
+                    let st = h.state::<State>();
+                    let m = media::phone(&d.name, &d.id);
+                    st.current.lock().unwrap().insert(m.mount.clone(), m.clone());
+                    take_port(&st, &m);
+                    refresh_tray(&h);
+                }
+                usbdev::Change::Arrived(d) => show_media(&h, media::phone(&d.name, &d.id)),
+                usbdev::Change::Left(d) => leave(&h, format!("usb:{}", d.id)),
             });
             let h = app.handle().clone();
             focus::watch(move |status| {

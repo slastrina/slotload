@@ -76,4 +76,31 @@ export const SAMPLES = {
       { id: 't2', type: 'text', text: 'HOME MOVIES · 2009', font: 'mono', size: 9, color: '#c58cff', x: 10, y: 81, w: 80, align: 'center', ls: '0.14em' },
     ] },
   },
+  pocket: {
+    kind: 'player', vol: 'MUSIC_BOX', kindLabel: 'Music player', app: '', run: '', accent: '#d6d9df', fs: 'msdos',
+    caption: 'Music library (disk mode)', files: [['Music', 0], ['Playlists', 0], ['Notes', 0]],
+    label: { body: '#e8e8e4', labelBg: '#dfe6ee', lined: false, items: [
+      { id: 'a1', type: 'art', art: 'note', x: 38, y: 8, w: 24, color: '#16181c' },
+      { id: 't1', type: 'text', text: 'MUSIC_BOX', font: 'grotesk', weight: 700, size: 15, color: '#16181c', x: 4, y: 54, w: 92, align: 'center' },
+      { id: 't2', type: 'text', text: 'DISK MODE', font: 'mono', size: 8, color: '#4d525b', x: 4, y: 76, w: 92, align: 'center', ls: '0.12em' },
+    ] },
+  },
+  phone: {
+    kind: 'phone', vol: "Sam's phone", kindLabel: 'Phone', app: '', run: '', accent: '#9fb0ff',
+    caption: 'Connected over USB',
+    label: { body: '#1d1f24', labelBg: '#2a3b6b', lined: false, items: [
+      { id: 't0', type: 'text', text: '12:30', font: 'grotesk', weight: 700, size: 34, color: '#ffffff', x: 6, y: 14, w: 88, align: 'center' },
+      { id: 't1', type: 'text', text: "Sam's phone", font: 'grotesk', weight: 500, size: 12, color: '#c9d4ee', x: 6, y: 30, w: 88, align: 'center' },
+      { id: 't2', type: 'text', text: 'USB CONNECTED', font: 'mono', size: 8, color: '#9fb0ff', x: 6, y: 84, w: 88, align: 'center', ls: '0.14em' },
+    ] },
+  },
+  ereader: {
+    kind: 'reader', vol: 'READER', kindLabel: 'E-reader', app: '', run: '', accent: '#ffb547', fs: 'msdos',
+    caption: 'E-reader library', files: [['documents', 0], ['Moby Dick.epub', 1300000], ['notes.txt', 2000]],
+    label: { body: '#2b2c30', labelBg: '#e9e6dc', lined: false, items: [
+      { id: 'a1', type: 'art', art: 'book', x: 34, y: 18, w: 32, color: '#2b2b2b' },
+      { id: 't1', type: 'text', text: 'READER', font: 'grotesk', weight: 700, size: 18, color: '#2b2b2b', x: 6, y: 50, w: 88, align: 'center' },
+      { id: 't2', type: 'text', text: 'LIBRARY', font: 'mono', size: 8, color: '#5d5a52', x: 6, y: 64, w: 88, align: 'center', ls: '0.14em' },
+    ] },
+  },
 };

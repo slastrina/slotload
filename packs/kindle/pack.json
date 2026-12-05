@@ -1,7 +1,7 @@
 {
   "id": "kindle",
-  "name": "Kindle",
-  "base": "usb",
+  "name": "E-reader",
+  "base": "reader",
   "priority": 6,
   "accent": "#ffb547",
   "caption": "E-reader library",
@@ -12,18 +12,18 @@
     ]
   },
   "label": {
-    "body": "#1f2329",
-    "labelBg": "#fbf8ef",
+    "body": "#2b2c30",
+    "labelBg": "#e9e6dc",
     "lined": false,
     "items": [
       {
         "id": "a1",
         "type": "art",
         "art": "book",
-        "x": 26,
-        "y": 6,
-        "w": 48,
-        "color": "#16181c"
+        "x": 34,
+        "y": 18,
+        "w": 32,
+        "color": "#2b2b2b"
       },
       {
         "id": "t1",
@@ -31,12 +31,12 @@
         "text": "{vol}",
         "font": "grotesk",
         "weight": 700,
-        "size": 15,
-        "fitWidth": 84,
-        "color": "#16181c",
-        "x": 4,
-        "y": 52,
-        "w": 92,
+        "size": 18,
+        "fitWidth": 110,
+        "color": "#2b2b2b",
+        "x": 6,
+        "y": 50,
+        "w": 88,
         "align": "center"
       },
       {
@@ -45,12 +45,12 @@
         "text": "LIBRARY",
         "font": "mono",
         "size": 8,
-        "color": "#16181c",
-        "x": 4,
-        "y": 72,
-        "w": 92,
+        "color": "#5d5a52",
+        "x": 6,
+        "y": 64,
+        "w": 88,
         "align": "center",
-        "ls": "0.1em"
+        "ls": "0.14em"
       }
     ]
   }
