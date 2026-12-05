@@ -301,7 +301,8 @@ function showCard(card, { timeout = 0 } = {}) {
   stage.appendChild(card);
   interactive(true);
   play(card, [{ opacity: 0, transform: 'scale(.94) translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
-  card.querySelector('[data-act].primary, [data-act]')?.focus({ preventScroll: true });
+  // The main action takes focus (Enter runs it), not the close button that comes first
+  (card.querySelector('[data-act].primary') || card.querySelector('.footer [data-act], .btn[data-act]'))?.focus({ preventScroll: true });
   let resolve;
   const done = new Promise((r) => (resolve = r));
   let timer = null, hovering = false;
@@ -725,7 +726,8 @@ if (tauri) {
   // Opened in a plain browser (development): ?demo=starfall plays a sample.
   const id = new URLSearchParams(location.search).get('demo');
   document.body.style.background = '#2a2d33';
-  if (id && SAMPLES[id]) setTimeout(() => onInsert({ media: { files: [], mount: '', ...SAMPLES[id] }, sound: true, askBeforeLaunch: true }, true), 300);
+  if (id === 'hub') setTimeout(() => hubDemo({ sound: true }), 300);
+  else if (id && SAMPLES[id]) setTimeout(() => onInsert({ media: { files: [], mount: '', ...SAMPLES[id] }, sound: true, askBeforeLaunch: true }, true), 300);
 }
 
 window.slotload = { onInsert, onEject, SAMPLES, reduced };

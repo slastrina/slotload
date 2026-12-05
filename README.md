@@ -5,6 +5,17 @@ drive, card or disc, Slotload plays it into a drive on screen: it pops up, flies
 the drive spins up and reads, then Slotload shows what's on it. Drive sounds are synthesised
 live; there are no audio files.
 
+<p align="center"><img src="docs/media/starfall.gif" width="720" alt="A blue floppy labelled STARFALL pops up, flips and slides into a floppy drive; the busy light flickers while it reads, then a card asks whether to run Starfall"></p>
+
+| | |
+|---|---|
+| <img src="docs/media/hub.gif" alt="Four USB sticks plug into numbered hub ports one by one, each with its own label, then come out one at a time"> | <img src="docs/media/lumen.gif" alt="A PSP UMD drops into a handheld, the door closes and the disc spins, then the game's details appear with Play in PPSSPP"> |
+| **USB hub.** Every stick gets its own port and label, and comes out of its own port. | **PSP UMDs.** The disc spins behind the door; the card shows the game and plays it in PPSSPP. |
+| <img src="docs/media/neon.gif" alt="A CD slides into a slot-loading drive and spins up through 8x, 24x and 52x"> | <img src="docs/media/holiday.gif" alt="An SD card with a camera label clicks into a card reader"> |
+| **CDs, DVDs and Blu-rays** spin up to their own speeds. | **SD cards** click into the reader; camera cards are recognised. |
+| <img src="docs/media/backup97.gif" alt="A Zip disk slides door first into a blue Zip drive"> | <img src="docs/media/workbench.gif" alt="An orange USB stick finds the port and clicks in; an unsigned launch command asks first"> |
+| **Zip disks** go in door first. | **Launch commands** always ask, and say whether the label is signed. |
+
 - **Media out of the box:** 3.5" floppies, Zip disks, CDs, DVDs, Blu-rays, SD cards (card
   readers and the Mac's SD slot), USB drives (into a hub with a numbered port per stick) and PSP
   UMDs.
