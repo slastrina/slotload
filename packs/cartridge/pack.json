@@ -1,0 +1,38 @@
+{
+  "id": "cartridge",
+  "name": "Game cartridge",
+  "version": 1,
+  "accent": "#ff5fa2",
+  "match": {
+    "files": ["cartridge.json"]
+  },
+  "media": { "image": "media.png", "width": 200, "height": 230, "seatedScale": 0.62 },
+  "device": {
+    "image": "device.png", "width": 480, "height": 150,
+    "slotX": 640, "slotY": 664,
+    "led": { "x": 418, "y": 72, "w": 14, "h": 6, "color": "#ff5f6b", "glow": "rgba(255,95,107,0.9)" }
+  },
+  "states": {
+    "insert": {
+      "duration": 1100,
+      "easing": "cubic-bezier(.5,0,.4,1)",
+      "soundAt": 900,
+      "keyframes": [
+        { "offset": 0, "transform": "translate(-50%,-50%) scale(1) rotate(0deg)" },
+        { "offset": 0.55, "transform": "translate(-50%,-50%) translateY(220px) scale(.7) rotate(-4deg)" },
+        { "offset": 0.7, "transform": "translate(-50%,-50%) translateY(214px) scale(.66) rotate(0deg)" },
+        { "offset": 1, "transform": "translate(-50%,-50%) translateY(410px) scale(.62) rotate(0deg)" }
+      ]
+    },
+    "read": { "duration": 1800, "readout": ["Checking header", "Reading save RAM", "Mounted"] },
+    "eject": {
+      "duration": 1000,
+      "easing": "cubic-bezier(.3,.6,.3,1)",
+      "keyframes": [
+        { "offset": 0, "transform": "translate(-50%,-50%) translateY(410px) scale(.62)", "opacity": 1 },
+        { "offset": 0.4, "transform": "translate(-50%,-50%) translateY(214px) scale(.66)", "opacity": 1 },
+        { "offset": 1, "transform": "translate(-50%,-50%) translateY(60px) scale(.8) rotate(6deg)", "opacity": 0 }
+      ]
+    }
+  }
+}
