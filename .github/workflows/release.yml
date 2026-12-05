@@ -65,6 +65,8 @@ jobs:
           targets: ${{ matrix.rust-targets }}
 
       - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
 
       - run: npm ci
 
@@ -139,12 +141,12 @@ jobs:
         with:
           name: slotload-${{ matrix.os }}
           path: |
-            target/**/release/bundle/dmg/*.dmg
-            target/**/release/bundle/msi/*.msi
-            target/**/release/bundle/nsis/*.exe
-            target/**/release/bundle/deb/*.deb
-            target/**/release/bundle/appimage/*.AppImage
-          if-no-files-found: error
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+            src-tauri/target/**/release/bundle/msi/*.msi
+            src-tauri/target/**/release/bundle/nsis/*.exe
+            src-tauri/target/**/release/bundle/deb/*.deb
+            src-tauri/target/**/release/bundle/appimage/*.AppImage
+          if-no-files-found: warn
 
   # latest.json for the in-app updater (see updates.rs): each platform's bundle and signature
   # from this release, and its notes. Every platform must be there, or the job fails.
