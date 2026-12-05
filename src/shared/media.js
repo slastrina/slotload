@@ -8,7 +8,7 @@ export const DIMS = {
   usb: { w: 120, h: 286, lb: { l: 12, t: 17, w: 76, h: 50, r: '6px', shadow: '0 1px 1px rgba(0,0,0,0.2)' } },
   umd: { w: 220, h: 222, lb: { l: 6.818, t: 4.505, w: 86.364, h: 85.586, r: '50%', shadow: 'none' } },
   zip: { w: 230, h: 236, lb: { l: 10, t: 22, w: 80, h: 40, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
-  sd: { w: 128, h: 168, lb: { l: 9, t: 24, w: 82, h: 52, r: '4px', shadow: 'none' } },
+  sd: { w: 128, h: 168, lb: { l: 9, t: 7, w: 82, h: 58, r: '4px', shadow: 'none' } },
 };
 // DVDs and Blu-rays are drawn like CDs, with their own disc surface
 DIMS.dvd = DIMS.cd;
@@ -117,13 +117,15 @@ export function renderMedia(kind, design = {}, opts = {}) {
     root.appendChild(el('div', 'position:absolute;right:7%;top:5%;width:12px;height:12px;border-radius:2px;background:rgba(0,0,0,0.45)'));
   }
   if (k === 'sd') {
-    // A card with its clipped corner, contacts on the leading edge and the lock slider
-    const shape = 'polygon(0 0, 80% 0, 100% 13%, 100% 100%, 0 100%)';
-    root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:6px;clip-path:${shape};box-shadow:inset 0 0 0 1px rgba(255,255,255,0.1), inset 0 -8px 12px rgba(0,0,0,0.3)`));
-    root.appendChild(el('div', 'position:absolute;left:8%;top:3%;width:66%;height:9%;background:repeating-linear-gradient(90deg, #d7b45a 0 9px, transparent 9px 13px);opacity:0.9;border-radius:1px'));
-    root.appendChild(el('div', 'position:absolute;left:-3px;top:34%;width:7px;height:18%;border-radius:2px;background:#e8e9ec;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.25)'));
-    root.appendChild(el('div', `position:absolute;right:9%;bottom:6%;font:700 15px/1 'Space Grotesk',sans-serif;font-style:italic;color:rgba(255,255,255,0.85)`, 'SD'));
-    root.appendChild(el('div', `position:absolute;left:9%;bottom:7%;font:600 8px/1 'JetBrains Mono',monospace;letter-spacing:0.08em;color:rgba(255,255,255,0.6)`, design.capacity || ''));
+    // The label side of a card held to go in: the contact edge (with its clipped corner) at the
+    // bottom, since the card drops into the reader bottom first. The contacts themselves are on
+    // the back. The lock slider is on the side, nearer the top.
+    const shape = 'polygon(0 0, 100% 0, 100% 100%, 20% 100%, 0 87%)';
+    root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:6px;clip-path:${shape};box-shadow:inset 0 0 0 1px rgba(255,255,255,0.1), inset 0 8px 12px rgba(255,255,255,0.05), inset 0 -8px 12px rgba(0,0,0,0.3)`));
+    root.appendChild(el('div', 'position:absolute;right:-3px;top:22%;width:7px;height:18%;border-radius:2px;background:#e8e9ec;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.25)'));
+    root.appendChild(el('div', 'position:absolute;left:12%;right:6%;bottom:4%;height:5%;border-radius:2px;background:repeating-linear-gradient(90deg, rgba(0,0,0,0.25) 0 2px, transparent 2px 10px)'));
+    root.appendChild(el('div', `position:absolute;right:9%;bottom:13%;font:700 15px/1 'Space Grotesk',sans-serif;font-style:italic;color:rgba(255,255,255,0.85)`, 'SD'));
+    root.appendChild(el('div', `position:absolute;left:12%;bottom:14%;font:600 8px/1 'JetBrains Mono',monospace;letter-spacing:0.08em;color:rgba(255,255,255,0.6)`, design.capacity || ''));
   }
   if (k === 'usb') {
     const plug = el('div', 'position:absolute;left:28px;top:222px;width:64px;height:64px;border-radius:2px 2px 4px 4px;background:linear-gradient(90deg, #9ea4ab 0%, #e3e6ea 45%, #b3b9c0 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.15)');
