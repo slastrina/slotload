@@ -151,6 +151,14 @@ export class Synth {
     if (kind === 'umd') { this.hum(t, 0.7, 380, 60, 0.04, 'sawtooth', 1000, 0.7); this.click(t + 0.2, 2800, 0.012, 0.4); this.thump(t + 0.2, 300, 140, 0.05, 0.25); }
   }
 
+  /** The handheld's door latch letting go. */
+  latch() {
+    const ac = this.ctx(); if (!ac) return;
+    const t = ac.currentTime;
+    this.click(t, 2600, 0.012, 0.28);
+    this.click(t + 0.05, 1500, 0.02, 0.2);
+  }
+
   /** An SD card pushed past the latch: a firm click, then a lighter one as it settles. */
   cardIn() {
     const ac = this.ctx(); if (!ac) return;

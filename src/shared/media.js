@@ -6,7 +6,7 @@ export const DIMS = {
   floppy: { w: 240, h: 250, lb: { l: 11, t: 44, w: 78, h: 50, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
   cd: { w: 300, h: 300, lb: { l: 2, t: 2, w: 96, h: 96, r: '50%', shadow: 'none' } },
   usb: { w: 120, h: 286, lb: { l: 12, t: 17, w: 76, h: 50, r: '6px', shadow: '0 1px 1px rgba(0,0,0,0.2)' } },
-  umd: { w: 220, h: 222, lb: { l: 6.818, t: 4.505, w: 86.364, h: 85.586, r: '50%', shadow: 'none' } },
+  umd: { w: 220, h: 222, lb: { l: 6.5, t: 4, w: 87, h: 72, r: '96px 96px 8px 8px / 92px 92px 8px 8px', shadow: 'none' } },
   zip: { w: 230, h: 236, lb: { l: 10, t: 22, w: 80, h: 40, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
   sd: { w: 128, h: 168, lb: { l: 9, t: 7, w: 82, h: 58, r: '4px', shadow: 'none' } },
   // Devices that come with a cable: a music player, an e-reader and a phone (no branding)
@@ -166,23 +166,23 @@ export function renderMedia(kind, design = {}, opts = {}) {
     parts.led = led;
   }
   if (k === 'umd') {
-    root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:110px 110px 24px 24px / 106px 106px 24px 24px;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), inset 0 -8px 14px rgba(0,0,0,0.1), inset 0 6px 10px rgba(255,255,255,0.5), 0 1px 0 rgba(255,255,255,0.4)`));
-    root.appendChild(el('div', 'position:absolute;left:9px;top:4px;width:202px;height:202px;border-radius:50%;background:rgba(0,0,0,0.06);box-shadow:inset 0 1px 3px rgba(0,0,0,0.25)'));
-    // The disc and everything printed on it turn together (parts.disc) inside the still shell
-    const disc = el('div', 'position:absolute;inset:0;transform-origin:110px 105px;will-change:transform');
-    disc.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_CONIC}`));
-    disc.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_RAINBOW}`));
-    root.appendChild(disc);
-    parts.disc = disc;
-    root.appendChild(el('div', 'position:absolute;left:12px;bottom:7px;width:28px;height:7px;border-radius:4px;background:rgba(0,0,0,0.08);box-shadow:inset 0 1px 1px rgba(0,0,0,0.15)'));
-    root.appendChild(el('div', 'position:absolute;right:12px;bottom:7px;width:14px;height:7px;border-radius:4px;background:rgba(0,0,0,0.08);box-shadow:inset 0 1px 1px rgba(0,0,0,0.15)'));
+    // The shell: a round top over a flat base, in pale translucent plastic with a clear rim.
+    // The disc is inside, behind the label; what shows on this side is the printed label.
+    root.appendChild(el('div', `position:absolute;inset:0;border-radius:110px 110px 16px 16px / 106px 106px 16px 16px;background:linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 30%), linear-gradient(180deg, ${body}, color-mix(in srgb, ${body} 86%, #000));box-shadow:inset 0 0 0 1px rgba(0,0,0,0.16), inset 0 0 0 4px rgba(255,255,255,0.28), inset 0 -10px 16px rgba(0,0,0,0.12), 0 1px 0 rgba(255,255,255,0.4)`));
+    // the clear rim catching light round the top
+    root.appendChild(el('div', 'position:absolute;left:3px;top:2px;right:3px;height:60%;border-radius:107px 107px 0 0 / 103px 103px 0 0;border:1.5px solid rgba(255,255,255,0.45);border-bottom:0;pointer-events:none'));
+    // the base: grip ridges, the insert arrow and the two slots
+    root.appendChild(el('div', 'position:absolute;left:30%;right:30%;bottom:6%;height:9%;border-radius:3px;background:repeating-linear-gradient(90deg, rgba(0,0,0,0.13) 0 2px, rgba(255,255,255,0.25) 2px 3px, transparent 3px 7px)'));
+    root.appendChild(el('div', 'position:absolute;left:12%;bottom:8%;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:9px solid rgba(0,0,0,0.18)'));
+    root.appendChild(el('div', 'position:absolute;left:5%;bottom:3%;width:13%;height:3%;border-radius:3px;background:rgba(0,0,0,0.2);box-shadow:inset 0 1px 1px rgba(0,0,0,0.25)'));
+    root.appendChild(el('div', 'position:absolute;right:5%;bottom:3%;width:7%;height:3%;border-radius:3px;background:rgba(0,0,0,0.2);box-shadow:inset 0 1px 1px rgba(0,0,0,0.25)'));
   }
 
   const lb = d.lb;
   const paperCss = lined ? `repeating-linear-gradient(180deg, transparent 0 15px, rgba(70,100,170,0.22) 15px 16px), ${paper}` : paper;
   const label = el('div', `position:absolute;left:${lb.l}%;top:${lb.t}%;width:${lb.w}%;height:${lb.h}%;border-radius:${lb.r};background:${paperCss};overflow:hidden;box-shadow:${lb.shadow}`);
   (design.items || []).forEach((it) => label.appendChild(item(it)));
-  (parts.disc || root).appendChild(label);
+  root.appendChild(label);
   parts.label = label;
 
   if (k === 'phone') {
@@ -191,10 +191,8 @@ export function renderMedia(kind, design = {}, opts = {}) {
     root.appendChild(el('div', 'position:absolute;left:34%;bottom:4%;width:32%;height:1.2%;border-radius:999px;background:rgba(255,255,255,0.75);pointer-events:none'));
   }
   if (k === 'umd') {
-    parts.disc.appendChild(el('div', 'position:absolute;left:13px;top:8px;width:194px;height:194px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.18);pointer-events:none'));
-    const hub = el('div', 'position:absolute;left:77px;top:72px;width:66px;height:66px;border-radius:50%;background:rgba(244,245,247,0.94);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.15);pointer-events:none');
-    hub.appendChild(el('div', 'position:absolute;left:11px;top:11px;width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(0,0,0,0.08)'));
-    parts.disc.appendChild(hub);
+    // a gloss over the printed label, and its edge pressed into the shell
+    root.appendChild(el('div', `position:absolute;left:${d.lb.l}%;top:${d.lb.t}%;width:${d.lb.w}%;height:${d.lb.h}%;border-radius:${d.lb.r};background:linear-gradient(160deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 40%);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.18), 0 1px 0 rgba(255,255,255,0.35);pointer-events:none`));
   }
   if (k === 'cd') {
     const hub = el('div', 'position:absolute;left:98px;top:98px;width:104px;height:104px;border-radius:50%;background:rgba(226,231,236,0.5);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.14), 0 0 0 1px rgba(255,255,255,0.35);pointer-events:none');

@@ -133,20 +133,24 @@ export const FLIGHT = {
     seated: T(324, 'scale(0.62)'),
     soundAt: 860,
   },
+  // A UMD drops into the recess behind the handheld's open door, tipping flat as it lands
   umd: {
     clipH: 800,
-    in: { duration: 1000, easing: 'cubic-bezier(.45,0,.35,1)', frames: [
-      { offset: 0, transform: T(0, 'scale(1)') },
-      { offset: 0.7, transform: T(345, 'scale(.62)') },
-      { offset: 1, transform: T(361, 'scale(.6)') },
+    in: { duration: 1050, easing: 'cubic-bezier(.45,0,.35,1)', frames: [
+      { offset: 0, transform: P(0, 0, 1, 0) },
+      { offset: 0.55, transform: P(205, 26, 0.72, 0) },
+      { offset: 0.86, transform: P(338, 6, 0.665, 0) },
+      { offset: 1, transform: P(333, 0, 0.66, 0) },
     ] },
-    out: { duration: 1000, delay: 300, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
-      { offset: 0, transform: T(361, 'scale(.6)'), opacity: 1 },
-      { offset: 1, transform: T(120, 'scale(.75)'), opacity: 0 },
+    out: { duration: 1000, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
+      { offset: 0, transform: P(333, 0, 0.66, 0), opacity: 1 },
+      { offset: 0.35, transform: P(250, 18, 0.7, 0), opacity: 1 },
+      { offset: 1, transform: P(80, 4, 0.8, 0), opacity: 0 },
     ] },
-    seated: T(361, 'scale(0.6)'),
-    soundAt: 720,
+    seated: P(333, 0, 0.66, 0),
+    soundAt: 820,
   },
+
   // A Zip cartridge goes in door first like a floppy, into a slightly lower, wider slot
   zip: {
     clipH: 672,
@@ -338,35 +342,87 @@ export function buildDevice(kind, media, hub = null) {
   }
 
   if (kind === 'umd') {
-    back.appendChild(el('div', 'position:absolute;left:400px;top:594px;width:120px;height:22px;border-radius:11px 11px 0 0;background:#2a2c31'));
-    back.appendChild(el('div', 'position:absolute;left:760px;top:594px;width:120px;height:22px;border-radius:11px 11px 0 0;background:#2a2c31'));
-    const d = el('div', 'position:absolute;left:340px;top:604px;width:600px;height:230px;border-radius:115px;background:#1f2126;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -20px 40px rgba(0,0,0,0.35), 0 24px 50px rgba(0,0,0,0.5)');
-    const grille = () => '<span style="width:3px;height:96px;border-radius:2px;background:rgba(255,255,255,0.05)"></span>'.repeat(4);
-    d.appendChild(el('div', 'position:absolute;left:76px;top:52px;display:flex;gap:7px', grille()));
-    d.appendChild(el('div', 'position:absolute;left:494px;top:52px;display:flex;gap:7px', grille()));
-    d.appendChild(el('div', 'position:absolute;left:230px;top:14px;width:140px;height:146px;border-radius:70px 70px 18px 18px / 68px 68px 18px 18px;background:#0b0c0e;box-shadow:inset 0 4px 10px rgba(0,0,0,0.85), 0 1px 0 rgba(255,255,255,0.06)'));
-    const { box, led } = ledBox(388, 40, 'DISC', 16, 6);
-    d.appendChild(box);
-    d.appendChild(el('div', 'position:absolute;left:388px;top:82px;width:42px;height:14px;border-radius:7px;background:#34373e;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)'));
-    d.appendChild(el('span', `position:absolute;left:0;right:0;top:172px;text-align:center;font:500 9px/1 ${MONO};letter-spacing:0.16em;color:#9298a2`, 'SLOTLOAD HANDHELD · UMD'));
-    back.appendChild(d);
-    // Seated disc and the spindle seen through the door's window
+    // A handheld, seen from the back first: rounded ends, shoulder buttons, a battery cover and
+    // the UMD door (hinged at the bottom, latch on top). It flips round to show its screen.
+    const BODY = 'position:absolute;left:330px;top:545px;width:620px;height:270px;border-radius:135px';
+    const SHELL = 'background:linear-gradient(180deg, #2a2c32 0%, #18191d 45%, #101114 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -18px 34px rgba(0,0,0,0.45), 0 26px 50px rgba(0,0,0,0.55)';
+    const backFace = el('div', 'position:absolute;inset:0');
+    // shoulder buttons along the top edge
+    backFace.appendChild(el('div', 'position:absolute;left:372px;top:536px;width:150px;height:24px;border-radius:14px 30px 4px 4px;background:linear-gradient(180deg, #3a3d44, #24262b)'));
+    backFace.appendChild(el('div', 'position:absolute;left:758px;top:536px;width:150px;height:24px;border-radius:30px 14px 4px 4px;background:linear-gradient(180deg, #3a3d44, #24262b)'));
+    const body = el('div', `${BODY};${SHELL}`);
+    // battery cover, vents and the screw recesses
+    body.appendChild(el('div', 'position:absolute;left:402px;top:58px;width:118px;height:150px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07), inset 0 0 0 2px rgba(0,0,0,0.35)'));
+    body.appendChild(el('div', 'position:absolute;left:452px;top:196px;width:18px;height:6px;border-radius:3px;background:rgba(255,255,255,0.08)'));
+    body.appendChild(el('div', 'position:absolute;left:88px;top:72px;width:96px;height:120px;background:repeating-linear-gradient(90deg, rgba(0,0,0,0.5) 0 3px, rgba(255,255,255,0.04) 3px 4px, transparent 4px 10px);border-radius:8px;opacity:0.8'));
+    for (const [x, y] of [[60, 48], [60, 214], [556, 48], [556, 214]]) body.appendChild(el('div', `position:absolute;left:${x}px;top:${y}px;width:8px;height:8px;border-radius:50%;background:#0a0b0d;box-shadow:0 1px 0 rgba(255,255,255,0.08)`));
+    backFace.appendChild(body);
+    // the recess behind the door, with the spindle the disc sits on
+    const cavity = el('div', 'position:absolute;left:558px;top:576px;width:164px;height:168px;border-radius:82px 82px 12px 12px / 78px 78px 12px 12px;background:radial-gradient(circle at 50% 46%, #1b1d22 0, #0a0b0d 70%);box-shadow:inset 0 6px 14px rgba(0,0,0,0.9), inset 0 0 0 1px rgba(0,0,0,0.6)');
+    cavity.appendChild(el('div', 'position:absolute;left:62px;top:56px;width:40px;height:40px;border-radius:50%;background:conic-gradient(from 0deg, #8f969f, #d8dce1, #7c838c, #cfd4da, #8f969f);box-shadow:0 0 0 6px rgba(0,0,0,0.5)'));
+    backFace.appendChild(cavity);
+    // the disc once it's in
     const seated = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.umd.seated};opacity:0`);
-    const seatedUmd = renderMedia('umd', media.label);
-    seated.appendChild(seatedUmd.el);
-    back.appendChild(seated);
-    const spindleBox = el('div', 'position:absolute;left:610px;top:657px;width:60px;height:60px;opacity:0');
-    const spindle = el('div', 'position:relative;width:60px;height:60px;border-radius:50%;background:conic-gradient(from 0deg, #cfd4da, #f4f6f8, #9aa3ad, #eceff2, #c3c9d1, #f7f8fa, #cfd4da);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);will-change:transform');
-    spindle.appendChild(el('span', 'position:absolute;left:8px;top:27px;width:12px;height:4px;border-radius:2px;background:rgba(255,90,170,0.55)'));
-    spindle.appendChild(el('span', 'position:absolute;left:22px;top:22px;width:16px;height:16px;border-radius:50%;background:#2a2c31'));
-    spindleBox.appendChild(spindle);
-    back.appendChild(spindleBox);
-    // The door, hinged at the top, over the flying disc
-    const door = el('div', 'position:absolute;left:566px;top:614px;width:148px;height:154px;border-radius:74px 74px 20px 20px / 72px 72px 20px 20px;background:#2c2f35;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 2px 0 rgba(255,255,255,0.07);transform-origin:50% 0;transform:perspective(700px) rotateX(105deg);-webkit-mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 46px, #000 47px);mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 46px, #000 47px);backface-visibility:visible');
-    door.appendChild(el('div', 'position:absolute;left:30px;right:30px;bottom:16px;height:1px;background:rgba(255,255,255,0.08)'));
-    door.appendChild(el('div', 'position:absolute;left:24px;top:23px;width:100px;height:100px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,0.1)'));
-    front.appendChild(door);
-    Object.assign(parts, { body: d, led: new Led(led), seated, spindleBox, spin: spindle, discSpin: seatedUmd.parts.disc, door });
+    seated.appendChild(renderMedia('umd', media.label).el);
+    backFace.appendChild(seated);
+    // the latch above the door: it slides up to let the door go
+    const latch = el('div', 'position:absolute;left:612px;top:556px;width:56px;height:12px;border-radius:6px;background:linear-gradient(180deg, #3d4047, #26282d);box-shadow:inset 0 1px 0 rgba(255,255,255,0.1)');
+    latch.appendChild(el('div', `position:absolute;left:0;right:0;top:-1px;text-align:center;font:600 7px/12px ${MONO};letter-spacing:0.12em;color:#8a9099`, 'OPEN'));
+    backFace.appendChild(latch);
+    back.appendChild(backFace);
+    // the door, hinged along its bottom edge, over the disc
+    const doorFace = el('div', 'position:absolute;inset:0');
+    const door = el('div', 'position:absolute;left:556px;top:574px;width:168px;height:172px;border-radius:84px 84px 14px 14px / 80px 80px 14px 14px;background:linear-gradient(180deg, #2c2e34, #1a1b1f);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 2px 0 rgba(255,255,255,0.06), 0 0 0 2px #0b0c0e;transform-origin:50% 100%;transform:perspective(800px) rotateX(0deg);backface-visibility:visible');
+    door.appendChild(el('div', 'position:absolute;left:30px;right:30px;top:24px;height:110px;border-radius:60px 60px 6px 6px / 54px 54px 6px 6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.05)'));
+    door.appendChild(el('div', 'position:absolute;left:66px;bottom:14px;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,0.07)'));
+    doorFace.appendChild(door);
+    front.appendChild(doorFace);
+    // The front: the screen in the middle, a direction pad and a nub on the left, four plain
+    // buttons on the right, the small keys under the screen, and the power light
+    const frontFace = el('div', 'position:absolute;inset:0;display:none');
+    frontFace.appendChild(el('div', 'position:absolute;left:372px;top:536px;width:150px;height:24px;border-radius:14px 30px 4px 4px;background:linear-gradient(180deg, #3a3d44, #24262b)'));
+    frontFace.appendChild(el('div', 'position:absolute;left:758px;top:536px;width:150px;height:24px;border-radius:30px 14px 4px 4px;background:linear-gradient(180deg, #3a3d44, #24262b)'));
+    const fbody = el('div', `${BODY};${SHELL}`);
+    // screen glass and the picture behind it
+    const glass = el('div', 'position:absolute;left:132px;top:28px;width:356px;height:208px;border-radius:6px;background:#050506;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06)');
+    const screen = el('div', 'position:absolute;left:10px;top:9px;width:336px;height:190px;border-radius:2px;overflow:hidden;background:#000;opacity:0.05');
+    glass.appendChild(screen);
+    glass.appendChild(el('div', 'position:absolute;inset:0;border-radius:6px;background:linear-gradient(125deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 40%);pointer-events:none'));
+    fbody.appendChild(glass);
+    // direction pad, the analogue nub
+    const pad = el('div', 'position:absolute;left:52px;top:62px;width:66px;height:66px');
+    pad.appendChild(el('div', 'position:absolute;left:22px;top:0;width:22px;height:66px;border-radius:5px;background:linear-gradient(90deg, #2b2d33, #3a3d44, #2b2d33);box-shadow:0 2px 0 #0b0c0e'));
+    pad.appendChild(el('div', 'position:absolute;left:0;top:22px;width:66px;height:22px;border-radius:5px;background:linear-gradient(180deg, #3a3d44, #2b2d33);box-shadow:0 2px 0 #0b0c0e'));
+    fbody.appendChild(pad);
+    fbody.appendChild(el('div', 'position:absolute;left:70px;top:160px;width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 45% 40%, #4a4d55, #24262b);box-shadow:0 0 0 4px #0d0e10, 0 2px 0 #0b0c0e'));
+    // four plain face buttons
+    for (const [x, y] of [[528, 52], [500, 80], [556, 80], [528, 108]]) fbody.appendChild(el('div', `position:absolute;left:${x}px;top:${y}px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 45% 38%, #44474f, #26282d);box-shadow:0 2px 0 #0b0c0e, inset 0 0 0 1px rgba(255,255,255,0.05)`));
+    // keys under the screen and the speaker
+    for (const x of [176, 236, 352, 412]) fbody.appendChild(el('div', `position:absolute;left:${x}px;top:246px;width:34px;height:9px;border-radius:5px;background:#2a2c31;box-shadow:0 1px 0 #0b0c0e`));
+    fbody.appendChild(el('div', 'position:absolute;left:520px;top:168px;width:44px;height:30px;background:radial-gradient(circle, rgba(0,0,0,0.7) 1.2px, transparent 1.6px) 0 0 / 7px 7px;opacity:0.9'));
+    const ledEl = el('div', 'position:absolute;left:98px;top:30px;width:7px;height:7px;border-radius:50%');
+    fbody.appendChild(ledEl);
+    frontFace.appendChild(fbody);
+    front.appendChild(frontFace);
+    // What the screen shows while it reads the disc: the game's own background and icon, its
+    // title, and a spinning disc in the corner
+    const u = media.umd || {};
+    if (u.backgroundUrl) screen.appendChild(Object.assign(el('img', 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.85'), { src: u.backgroundUrl, alt: '' }));
+    else screen.appendChild(el('div', `position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 20%, ${media.accent || '#ffd166'}55, transparent 60%), linear-gradient(160deg, #13263b, #050a12)`));
+    const info = el('div', 'position:absolute;left:14px;top:14px;right:14px;display:flex;align-items:center;gap:10px');
+    if (u.iconUrl) info.appendChild(Object.assign(el('img', 'width:96px;height:53px;border-radius:3px;object-fit:cover;box-shadow:0 4px 10px rgba(0,0,0,0.5)'), { src: u.iconUrl, alt: '' }));
+    const title = el('div', `font:700 13px/1.2 'Space Grotesk',sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,0.8)`);
+    title.textContent = u.title || media.app || media.vol || '';
+    info.appendChild(title);
+    screen.appendChild(info);
+    const spinBox = el('div', 'position:absolute;right:12px;bottom:10px;width:22px;height:22px');
+    const screenSpin = el('div', 'width:22px;height:22px;border-radius:50%;background:conic-gradient(from 0deg, #cfd4da, #f7f8fa, #9aa3ad, #eceff2, #c3c9d1, #f7f8fa, #cfd4da);box-shadow:inset 0 0 0 7px rgba(0,0,0,0) ;-webkit-mask-image:radial-gradient(circle, transparent 0 3px, #000 3.5px);mask-image:radial-gradient(circle, transparent 0 3px, #000 3.5px)');
+    spinBox.appendChild(screenSpin);
+    screen.appendChild(spinBox);
+    const status = el('div', `position:absolute;left:14px;bottom:13px;font:500 9px/1 ${MONO};letter-spacing:0.08em;color:rgba(255,255,255,0.85)`);
+    status.textContent = 'READING UMD';
+    screen.appendChild(status);
+    Object.assign(parts, { body, backFace, frontFace, doorFace, door, latch, cavity, seated, screen, screenStatus: status, spin: screenSpin, led: new Led(ledEl, { on: '#7dffb0', off: '#1f3a2b', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
   }
 
   return { back, front, parts };

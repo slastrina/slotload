@@ -389,7 +389,7 @@ const STICKER = {
   dvd: { w: 116, h: 116, round: true, hole: 41, copies: 2, name: 'DVD label' },
   usb: { w: 22, h: 34, copies: 24, name: 'USB stick label' },
   sd: { w: 22, h: 20, copies: 30, name: 'SD card label' },
-  umd: { w: 52, h: 52, round: true, hole: 18, copies: 6, name: 'UMD label' },
+  umd: { w: 56, h: 47, radius: '48% 48% 5% 5% / 58% 58% 5% 5%', copies: 8, name: 'UMD label' },
 };
 const MM = 96 / 25.4;
 
@@ -406,6 +406,7 @@ async function printLabel() {
     cut.style.width = `${st.w}mm`;
     cut.style.height = `${st.h}mm`;
     if (st.round) cut.style.borderRadius = '50%';
+    else if (st.radius) cut.style.borderRadius = st.radius;
     const label = renderMedia(k, design()).parts.label;
     label.style.cssText += `;position:absolute;left:0;top:0;width:${lw}px;height:${lh}px;box-shadow:none;transform-origin:0 0;transform:scale(${(st.w * MM) / lw}, ${(st.h * MM) / lh})`;
     const box = document.createElement('div');

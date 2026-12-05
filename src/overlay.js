@@ -172,12 +172,42 @@ class Scene {
     this.flightBox.style.opacity = '1';
   }
 
-  door(open) {
-    const d = this.dev.parts.door;
-    if (!d) return Promise.resolve();
-    if (open) return play(d, [{ transform: getComputedStyle(d).transform }, { transform: 'perspective(700px) rotateX(105deg)' }], { duration: 420, easing: 'cubic-bezier(.3,.7,.2,1)' });
-    const [frames, duration] = springFrames((p) => ({ transform: `perspective(700px) rotateX(${lerp(105, 0, p)}deg)` }), { stiffness: 260, damping: 18 });
-    return play(d, frames, { duration });
+  /** The handheld's UMD door: the latch slides up and the door drops open on its bottom
+   *  hinge, or it swings shut with a little bounce and the latch snaps back. */
+  async door(open) {
+    const p = this.dev.parts;
+    const d = p.door;
+    if (!d) return;
+    if (open) {
+      if (this.doorOpen) return;
+      this.doorOpen = true;
+      await play(p.latch, [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }], { duration: 140, easing: 'ease-out' });
+      synth.latch();
+      await play(d, [{ transform: 'perspective(800px) rotateX(0deg)' }, { transform: 'perspective(800px) rotateX(-118deg)', offset: 0.8 }, { transform: 'perspective(800px) rotateX(-112deg)' }], { duration: 460, easing: 'cubic-bezier(.3,.6,.3,1)' });
+      return;
+    }
+    if (!this.doorOpen) return;
+    this.doorOpen = false;
+    const [frames, duration] = springFrames((q) => ({ transform: `perspective(800px) rotateX(${lerp(-112, 0, q)}deg)` }), { stiffness: 280, damping: 20 });
+    await play(d, frames, { duration });
+    play(p.latch, [{ transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }], { duration: 120, easing: 'ease-in' });
+  }
+
+  /** Turns the handheld round: from its back (door) to its front (screen), or back again. */
+  async flip(toFront) {
+    const p = this.dev.parts;
+    if (!p.frontFace || !!this.flipped === toFront) return;
+    const layers = [this.dev.back, this.dev.front];
+    const origin = '640px 680px';
+    layers.forEach((l) => { l.style.transformOrigin = origin; });
+    const half = (from, to, dur, ease) => Promise.all(layers.map((l) => play(l, [{ transform: `perspective(1600px) rotateY(${from}deg)` }, { transform: `perspective(1600px) rotateY(${to}deg)` }], { duration: dur, easing: ease })));
+    await half(0, toFront ? 90 : -90, 260, 'cubic-bezier(.5,0,.9,.5)');
+    p.backFace.style.display = toFront ? 'none' : '';
+    p.doorFace.style.display = toFront ? 'none' : '';
+    p.frontFace.style.display = toFront ? '' : 'none';
+    this.flipped = toFront;
+    const [frames, duration] = springFrames((q) => ({ transform: `perspective(1600px) rotateY(${lerp(toFront ? -90 : 90, 0, q)}deg)` }), { stiffness: 200, damping: 17 });
+    await Promise.all(layers.map((l) => play(l, frames, { duration })));
   }
 
   async read(status) {
@@ -221,17 +251,24 @@ class Scene {
       say(`Mounting ${m.vol}${m.fs ? ' · ' + m.fs : ''}`);
       p.led.activity(0.9);
     } else if (k === 'umd') {
-      dur = 2800;
-      this.door(false);
+      // Door shut, turn it round, and the screen wakes on the game while the disc spins up
+      dur = 2300;
       synth.umdDoor();
-      later(200, () => synth.umdSpin(2.5));
+      say('Closing the door');
+      await this.door(false);
+      await this.sleep(120);
+      await this.flip(true);
+      p.led.steady(true);
+      play(p.screen, [{ opacity: 0.05 }, { opacity: 1 }], { duration: 650, easing: 'ease-out' });
+      synth.umdSpin(2.5);
       this.spinner.set(225, 2.5);
       say('Spinning up UMD');
-      p.led.activity(0.6);
       const id = m.umd?.discId || m.vol;
-      later(800, () => { this.spinner.set(720, 2); say(`Reading UMD_DATA.BIN · ${id}`); });
-      later(1600, () => { this.spinner.set(2571, 1.8); say('Parsing PARAM.SFO, ICON0, PIC1'); p.led.activity(0.9); });
-      later(2300, () => say('Mounting as USB mass storage'));
+      const st = (t) => { if (p.screenStatus) p.screenStatus.textContent = t; };
+      st('READING UMD');
+      later(600, () => { this.spinner.set(720, 2); say(`Reading UMD_DATA.BIN · ${id}`); st(id); });
+      later(1300, () => { this.spinner.set(1440, 1.8); say('Parsing PARAM.SFO, ICON0, PIC1'); });
+      later(1900, () => { say('Mounting as USB mass storage'); st('USB MODE'); });
     } else {
       dur = 1500;
       say(`Mounting ${m.vol}${m.fs ? ' · ' + m.fs : ''}`);
@@ -260,8 +297,10 @@ class Scene {
     // The hub stays lit while other sticks are still plugged in
     if (!this.dev.parts.others) this.dev.parts.hubLed?.steady(false);
     if (k === 'umd') {
+      // Back round to the door, which opens to let the disc out
+      if (this.spinner) this.spinner.set(0, 6);
+      await this.flip(false);
       await this.door(true);
-      this.dev.parts.spindleBox.style.opacity = '0';
     }
     this.unseat();
     await play(this.flightBox, c.out.frames, { duration: c.out.duration, delay: k === 'umd' ? 0 : c.out.delay || 0, easing: c.out.easing });
@@ -782,7 +821,7 @@ async function ejectSeq(media, hub) {
   s.flightBox.style.opacity = '1';
   s.flightBox.animate([{ transform: c.in.frames[c.in.frames.length - 1].transform }], { duration: 0, fill: 'forwards' });
   s.seat();
-  if (s.dev.parts.door) s.dev.parts.door.style.transform = 'perspective(700px) rotateX(0deg)';
+  if (s.dev.parts.door) s.dev.parts.door.style.transform = 'perspective(800px) rotateX(0deg)';
   if (s.dev.parts.wellDisc) s.dev.parts.wellDisc.style.opacity = '0.85';
   s.dev.parts.stickLed?.steady(true);
   s.dev.parts.hubLed?.steady(true);
