@@ -389,7 +389,7 @@ const STICKER = {
   dvd: { w: 116, h: 116, round: true, hole: 41, copies: 2, name: 'DVD label' },
   usb: { w: 22, h: 34, copies: 24, name: 'USB stick label' },
   sd: { w: 22, h: 20, copies: 30, name: 'SD card label' },
-  umd: { w: 56, h: 47, radius: '48% 48% 5% 5% / 58% 58% 5% 5%', copies: 8, name: 'UMD label' },
+  umd: { w: 56, h: 56, round: true, hole: 19, copies: 6, name: 'UMD label' },
 };
 const MM = 96 / 25.4;
 

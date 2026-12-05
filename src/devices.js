@@ -363,7 +363,8 @@ export function buildDevice(kind, media, hub = null) {
     backFace.appendChild(cavity);
     // the disc once it's in
     const seated = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.umd.seated};opacity:0`);
-    seated.appendChild(renderMedia('umd', media.label).el);
+    const seatedUmd = renderMedia('umd', media.label);
+    seated.appendChild(seatedUmd.el);
     backFace.appendChild(seated);
     // the latch above the door: it slides up to let the door go
     const latch = el('div', 'position:absolute;left:612px;top:556px;width:56px;height:12px;border-radius:6px;background:linear-gradient(180deg, #3d4047, #26282d);box-shadow:inset 0 1px 0 rgba(255,255,255,0.1)');
@@ -422,7 +423,7 @@ export function buildDevice(kind, media, hub = null) {
     const status = el('div', `position:absolute;left:14px;bottom:13px;font:500 9px/1 ${MONO};letter-spacing:0.08em;color:rgba(255,255,255,0.85)`);
     status.textContent = 'READING UMD';
     screen.appendChild(status);
-    Object.assign(parts, { body, backFace, frontFace, doorFace, door, latch, cavity, seated, screen, screenStatus: status, spin: screenSpin, led: new Led(ledEl, { on: '#7dffb0', off: '#1f3a2b', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
+    Object.assign(parts, { body, backFace, frontFace, doorFace, door, latch, cavity, seated, screen, screenStatus: status, spin: screenSpin, discSpin: seatedUmd.parts.disc, led: new Led(ledEl, { on: '#7dffb0', off: '#1f3a2b', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
   }
 
   return { back, front, parts };
