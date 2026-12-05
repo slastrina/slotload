@@ -9,7 +9,7 @@ live; there are no audio files.
 
 | | |
 |---|---|
-| <img src="docs/media/hub.gif" alt="Four USB sticks plug into numbered hub ports one by one, each with its own label, then come out one at a time"> | <img src="docs/media/lumen.gif" alt="A UMD drops into the open door on the back of a handheld; the door snaps shut, the handheld turns round and its screen wakes on the game while the disc spins up, then the game's details appear with Play in PPSSPP"> |
+| <img src="docs/media/hub.gif" alt="Four USB sticks plug into numbered hub ports one by one, each with its own label, then come out one at a time"> | <img src="docs/media/lumen.gif" alt="A UMD turns over and slides round end first behind the door on the back of a handheld; the door snaps shut, the handheld turns round and its screen wakes on the game while the disc spins up, then the game's details appear with Play in PPSSPP"> |
 | **USB hub.** Every stick gets its own port and label, and comes out of its own port. | **PSP UMDs.** In through the door on the back, then the handheld turns round to the game on its screen; it plays in PPSSPP. |
 | <img src="docs/media/neon.gif" alt="A CD slides into a slot-loading drive and spins up through 8x, 24x and 52x"> | <img src="docs/media/holiday.gif" alt="An SD card with a camera label clicks into a card reader"> |
 | **CDs, DVDs and Blu-rays** spin up to their own speeds. | **SD cards** click into the reader; camera cards are recognised. |

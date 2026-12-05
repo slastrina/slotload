@@ -2,7 +2,7 @@
 // with a UMD door. Drawn in the design's 1280x800 stage coordinates, with the flight paths
 // (insert and eject keyframes) taken from the design so the motion matches it exactly.
 
-import { renderMedia, TETHERED } from './shared/media.js';
+import { renderMedia, TETHERED, UMD_PATH } from './shared/media.js';
 import { Led } from './shared/motion.js';
 
 function el(tag, style, html) {
@@ -133,22 +133,23 @@ export const FLIGHT = {
     seated: T(324, 'scale(0.62)'),
     soundAt: 860,
   },
-  // A UMD drops into the recess behind the handheld's open door, tipping flat as it lands
+  // A UMD turns over as it comes down, round end first, and slides into the gap behind the
+  // handheld's door (which tips open at the top), out of sight once it's in
   umd: {
     clipH: 800,
-    in: { duration: 1050, easing: 'cubic-bezier(.45,0,.35,1)', frames: [
+    in: { duration: 1150, easing: 'cubic-bezier(.45,0,.35,1)', frames: [
       { offset: 0, transform: P(0, 0, 1, 0) },
-      { offset: 0.55, transform: P(205, 26, 0.72, 0) },
-      { offset: 0.86, transform: P(338, 6, 0.665, 0) },
-      { offset: 1, transform: P(333, 0, 0.66, 0) },
+      { offset: 0.42, transform: P(110, -8, 0.74, 140) },
+      { offset: 0.62, transform: P(150, -18, 0.68, 180) },
+      { offset: 1, transform: P(333, -18, 0.66, 180) },
     ] },
     out: { duration: 1000, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
-      { offset: 0, transform: P(333, 0, 0.66, 0), opacity: 1 },
-      { offset: 0.35, transform: P(250, 18, 0.7, 0), opacity: 1 },
-      { offset: 1, transform: P(80, 4, 0.8, 0), opacity: 0 },
+      { offset: 0, transform: P(333, -18, 0.66, 180), opacity: 1 },
+      { offset: 0.45, transform: P(150, -18, 0.68, 180), opacity: 1 },
+      { offset: 1, transform: P(30, 0, 0.8, 330), opacity: 0 },
     ] },
-    seated: P(333, 0, 0.66, 0),
-    soundAt: 820,
+    seated: P(333, -18, 0.66, 180),
+    soundAt: 900,
   },
 
   // A Zip cartridge goes in door first like a floppy, into a slightly lower, wider slot
@@ -357,9 +358,8 @@ export function buildDevice(kind, media, hub = null) {
     body.appendChild(el('div', 'position:absolute;left:88px;top:72px;width:96px;height:120px;background:repeating-linear-gradient(90deg, rgba(0,0,0,0.5) 0 3px, rgba(255,255,255,0.04) 3px 4px, transparent 4px 10px);border-radius:8px;opacity:0.8'));
     for (const [x, y] of [[60, 48], [60, 214], [556, 48], [556, 214]]) body.appendChild(el('div', `position:absolute;left:${x}px;top:${y}px;width:8px;height:8px;border-radius:50%;background:#0a0b0d;box-shadow:0 1px 0 rgba(255,255,255,0.08)`));
     backFace.appendChild(body);
-    // the recess behind the door, with the spindle the disc sits on
-    const cavity = el('div', 'position:absolute;left:558px;top:576px;width:164px;height:168px;border-radius:82px 82px 12px 12px / 78px 78px 12px 12px;background:radial-gradient(circle at 50% 46%, #1b1d22 0, #0a0b0d 70%);box-shadow:inset 0 6px 14px rgba(0,0,0,0.9), inset 0 0 0 1px rgba(0,0,0,0.6)');
-    cavity.appendChild(el('div', 'position:absolute;left:62px;top:56px;width:40px;height:40px;border-radius:50%;background:conic-gradient(from 0deg, #8f969f, #d8dce1, #7c838c, #cfd4da, #8f969f);box-shadow:0 0 0 6px rgba(0,0,0,0.5)'));
+    // the recess behind the door: a UMD-shaped well, round end down
+    const cavity = el('div', 'position:absolute;left:556px;top:574px;width:168px;height:172px', `<svg viewBox="0 0 220 222" width="168" height="172" preserveAspectRatio="none" style="display:block;transform:rotate(180deg)"><path d="${UMD_PATH}" fill="#08090b"/></svg>`);
     backFace.appendChild(cavity);
     // the disc once it's in
     const seated = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.umd.seated};opacity:0`);
@@ -373,9 +373,12 @@ export function buildDevice(kind, media, hub = null) {
     back.appendChild(backFace);
     // the door, hinged along its bottom edge, over the disc
     const doorFace = el('div', 'position:absolute;inset:0');
-    const door = el('div', 'position:absolute;left:556px;top:574px;width:168px;height:172px;border-radius:84px 84px 14px 14px / 80px 80px 14px 14px;background:linear-gradient(180deg, #2c2e34, #1a1b1f);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 2px 0 rgba(255,255,255,0.06), 0 0 0 2px #0b0c0e;transform-origin:50% 100%;transform:perspective(800px) rotateX(0deg);backface-visibility:visible');
-    door.appendChild(el('div', 'position:absolute;left:30px;right:30px;top:24px;height:110px;border-radius:60px 60px 6px 6px / 54px 54px 6px 6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.05)'));
-    door.appendChild(el('div', 'position:absolute;left:66px;bottom:14px;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,0.07)'));
+    // The door is the UMD's own shape turned over (round end down), hinged along its bottom
+    const door = el('div', 'position:absolute;left:556px;top:574px;width:168px;height:172px;transform-origin:50% 100%;transform:perspective(800px) rotateX(0deg);backface-visibility:visible', `<svg viewBox="0 0 220 222" width="168" height="172" preserveAspectRatio="none" style="display:block;overflow:visible;transform:rotate(180deg)"><defs><linearGradient id="umdDoor" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2e3036"/><stop offset="1" stop-color="#18191d"/></linearGradient></defs>
+      <path d="${UMD_PATH}" fill="url(#umdDoor)" stroke="#0b0c0e" stroke-width="5"/>
+      <path d="${UMD_PATH}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+      <circle cx="110" cy="101" r="78" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="2"/></svg>`);
+    door.appendChild(el('div', 'position:absolute;left:66px;top:12px;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,0.08)'));
     doorFace.appendChild(door);
     front.appendChild(doorFace);
     // The front: the screen in the middle, a direction pad and a nub on the left, four plain

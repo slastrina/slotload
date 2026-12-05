@@ -78,8 +78,10 @@ class Scene {
     this.cfg = this.kind === 'usb' ? usbFlight(hub) : FLIGHT[this.kind];
     this.token = new Token();
     this.dev = buildDevice(this.kind, media, hub);
+    // The handheld's door sits above the flying disc, which slides in behind it
+    const doorOnTop = this.kind === 'umd';
     this.back = el('div', 'position:absolute;inset:0;z-index:12;pointer-events:none');
-    this.front = el('div', 'position:absolute;inset:0;z-index:13;pointer-events:none');
+    this.front = el('div', `position:absolute;inset:0;z-index:${doorOnTop ? 15 : 13};pointer-events:none`);
     this.back.appendChild(this.dev.back);
     this.front.appendChild(this.dev.front);
     this.clip = el('div', `position:absolute;left:0;top:0;width:1280px;height:${this.cfg.clipH}px;overflow:hidden;z-index:14;pointer-events:none`);
@@ -183,12 +185,13 @@ class Scene {
       this.doorOpen = true;
       await play(p.latch, [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }], { duration: 140, easing: 'ease-out' });
       synth.latch();
-      await play(d, [{ transform: 'perspective(800px) rotateX(0deg)' }, { transform: 'perspective(800px) rotateX(-118deg)', offset: 0.8 }, { transform: 'perspective(800px) rotateX(-112deg)' }], { duration: 460, easing: 'cubic-bezier(.3,.6,.3,1)' });
+      // It only tips open at the top, enough to slide a disc in
+      await play(d, [{ transform: 'perspective(800px) rotateX(0deg)' }, { transform: 'perspective(800px) rotateX(-40deg)', offset: 0.75 }, { transform: 'perspective(800px) rotateX(-35deg)' }], { duration: 380, easing: 'cubic-bezier(.3,.6,.3,1)' });
       return;
     }
     if (!this.doorOpen) return;
     this.doorOpen = false;
-    const [frames, duration] = springFrames((q) => ({ transform: `perspective(800px) rotateX(${lerp(-112, 0, q)}deg)` }), { stiffness: 280, damping: 20 });
+    const [frames, duration] = springFrames((q) => ({ transform: `perspective(800px) rotateX(${lerp(-35, 0, q)}deg)` }), { stiffness: 300, damping: 22 });
     await play(d, frames, { duration });
     play(p.latch, [{ transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }], { duration: 120, easing: 'ease-in' });
   }

@@ -6,7 +6,7 @@ export const DIMS = {
   floppy: { w: 240, h: 250, lb: { l: 11, t: 44, w: 78, h: 50, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
   cd: { w: 300, h: 300, lb: { l: 2, t: 2, w: 96, h: 96, r: '50%', shadow: 'none' } },
   usb: { w: 120, h: 286, lb: { l: 12, t: 17, w: 76, h: 50, r: '6px', shadow: '0 1px 1px rgba(0,0,0,0.2)' } },
-  umd: { w: 220, h: 222, lb: { l: 5.45, t: 2.7, w: 89.1, h: 88.3, r: '50%', shadow: 'none' } },
+  umd: { w: 220, h: 222, lb: { l: 6.36, t: 2.25, w: 87.27, h: 86.49, r: '50%', shadow: 'none' } },
   zip: { w: 230, h: 236, lb: { l: 10, t: 22, w: 80, h: 40, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
   sd: { w: 128, h: 168, lb: { l: 9, t: 7, w: 82, h: 58, r: '4px', shadow: 'none' } },
   // Devices that come with a cable: a music player, an e-reader and a phone (no branding)
@@ -14,6 +14,9 @@ export const DIMS = {
   reader: { w: 170, h: 240, lb: { l: 9, t: 7, w: 82, h: 76, r: '3px', shadow: 'inset 0 1px 3px rgba(0,0,0,0.25)' } },
   phone: { w: 140, h: 284, lb: { l: 5, t: 3, w: 90, h: 94, r: '18px', shadow: 'none' } },
 };
+
+/** A UMD's outline in its 220 x 222 box (see the drawing in renderMedia). */
+export const UMD_PATH = 'M 3 150 L 3 143 Q 3 137 10.6 136 A 105.5 105.5 0 1 1 209.4 136 Q 217 137 217 143 L 217 199 Q 217 213 204 215.5 Q 110 228 16 215.5 Q 3 213 3 199 Z';
 
 /** Kinds that sit on the desk with a cable into the hub, rather than going into a slot. */
 export const TETHERED = new Set(['player', 'reader', 'phone']);
@@ -166,16 +169,21 @@ export function renderMedia(kind, design = {}, opts = {}) {
     parts.led = led;
   }
   if (k === 'umd') {
-    // The shell: a semicircular top running straight down to a flat base with small rounded
-    // corners, in pale plastic. The front is clear over the disc, so the round label you see is
+    // The shell, traced from a real one: a near-full circle on top, a base block a little wider
+    // than the circle (a small step where they meet), rounded corners, a gently bowed bottom
+    // edge and two oval holes. Pale plastic; clear over the disc, so the round label you see is
     // the disc itself (it turns when the disc spins).
-    root.appendChild(el('div', `position:absolute;inset:0;border-radius:110px 110px 18px 18px / 110px 110px 18px 18px;background:linear-gradient(180deg, rgba(255,255,255,0.5), rgba(255,255,255,0) 35%), linear-gradient(180deg, ${body}, color-mix(in srgb, ${body} 88%, #000));box-shadow:inset 0 0 0 1px rgba(0,0,0,0.15), inset 0 -8px 14px rgba(0,0,0,0.1), inset 0 6px 10px rgba(255,255,255,0.45), 0 1px 0 rgba(255,255,255,0.4)`));
-    // the clear window over the disc: a recessed ring just outside the label
-    root.appendChild(el('div', 'position:absolute;left:8px;top:2px;width:204px;height:204px;border-radius:50%;background:rgba(0,0,0,0.05);box-shadow:inset 0 1px 3px rgba(0,0,0,0.28), 0 1px 0 rgba(255,255,255,0.55)'));
-    // embossed marks in the two bottom corners (plain, no logos)
-    root.appendChild(el('div', 'position:absolute;left:11px;bottom:8px;width:26px;height:6px;border-radius:3px;background:rgba(0,0,0,0.09);box-shadow:inset 0 1px 1px rgba(0,0,0,0.14)'));
-    root.appendChild(el('div', 'position:absolute;right:11px;bottom:7px;width:16px;height:9px;border-radius:4px;background:rgba(0,0,0,0.09);box-shadow:inset 0 1px 1px rgba(0,0,0,0.14)'));
-    const disc = el('div', 'position:absolute;inset:0;transform-origin:110px 104px;will-change:transform');
+    root.appendChild(el('div', 'position:absolute;inset:0', `<svg viewBox="0 0 220 222" width="220" height="222" style="display:block;overflow:visible"><defs>
+      <linearGradient id="umdShell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.35" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <path d="${UMD_PATH}" fill="${body}"/>
+      <path d="${UMD_PATH}" fill="url(#umdShell)"/>
+      <path d="${UMD_PATH}" fill="none" stroke="rgba(0,0,0,0.18)" stroke-width="1"/>
+      <path d="${UMD_PATH}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2.5" transform="translate(110 111) scale(0.975) translate(-110 -111)"/>
+      <circle cx="110" cy="101" r="101.5" fill="rgba(0,0,0,0.05)" stroke="rgba(0,0,0,0.16)" stroke-width="1"/>
+      <ellipse cx="40" cy="194" rx="6.5" ry="5" fill="rgba(0,0,0,0.55)" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+      <ellipse cx="181" cy="194" rx="7.5" ry="5" fill="rgba(0,0,0,0.55)" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+    </svg>`));
+    const disc = el('div', 'position:absolute;inset:0;transform-origin:110px 101px;will-change:transform');
     root.appendChild(disc);
     parts.disc = disc;
   }
@@ -195,7 +203,7 @@ export function renderMedia(kind, design = {}, opts = {}) {
   if (k === 'umd') {
     // the clear rim at the label's edge and the frosted hub in the middle, turning with the disc
     parts.disc.appendChild(el('div', `position:absolute;left:${d.lb.l}%;top:${d.lb.t}%;width:${d.lb.w}%;height:${d.lb.h}%;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.16);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.2);background:linear-gradient(150deg, rgba(255,255,255,0.18), rgba(255,255,255,0) 45%);pointer-events:none`));
-    const hub = el('div', 'position:absolute;left:73px;top:67px;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 45% 40%, rgba(255,255,255,0.98), rgba(236,238,241,0.94));box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.18);pointer-events:none');
+    const hub = el('div', 'position:absolute;left:73px;top:64px;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 45% 40%, rgba(255,255,255,0.98), rgba(236,238,241,0.94));box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.18);pointer-events:none');
     hub.appendChild(el('div', 'position:absolute;left:13px;top:13px;width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(0,0,0,0.07)'));
     parts.disc.appendChild(hub);
   }
