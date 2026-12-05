@@ -1,0 +1,569 @@
+// The overlay controller: plays the insert / read / eject sequences from the design for each
+// event the Rust side sends, one at a time, and shows the card that follows (Run?, files, UMD
+// details). The window is click-through except while a card is up.
+
+import { renderMedia } from './shared/media.js';
+import { Synth } from './shared/sound.js';
+import { play, springFrames, sleep, Token, Spinner, Jitter, lerp, reduced } from './shared/motion.js';
+import { buildDevice, FLIGHT } from './devices.js';
+import { SAMPLES } from './samples.js';
+import { runPack } from './packs.js';
+
+const tauri = window.__TAURI__;
+const invoke = (cmd, args) => (tauri ? tauri.core.invoke(cmd, args) : Promise.resolve());
+const synth = new Synth();
+const stage = document.getElementById('stage');
+const dim = document.getElementById('dim');
+
+const el = (tag, style, html) => {
+  const e = document.createElement(tag);
+  if (style) e.style.cssText = style;
+  if (html != null) e.innerHTML = html;
+  return e;
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ------------------------------------------------------------------ layout
+
+function fit() {
+  const s = Math.max(0.55, Math.min(1.35, Math.min(innerWidth / 1280, innerHeight / 800)));
+  stage.style.transform = `translateX(-50%) scale(${s})`;
+}
+addEventListener('resize', fit);
+fit();
+
+let dimAnim = null;
+function dimTo(opacity, duration = 450) {
+  const from = getComputedStyle(dim).opacity;
+  dimAnim?.cancel();
+  dimAnim = dim.animate([{ opacity: from }, { opacity }], { duration, easing: 'ease', fill: 'forwards' });
+  return dimAnim.finished.catch(() => {});
+}
+
+// Device entrance and exit: a sprung rise with a little overshoot; a weighted drop.
+function riseDevice(layers) {
+  const [frames, duration] = springFrames((p) => ({ transform: `translateY(${lerp(240, 0, p)}px)`, opacity: Math.min(1, p * 2.2) }), { stiffness: 210, damping: 19 });
+  return Promise.all(layers.map((l) => play(l, frames, { duration })));
+}
+function dropDevice(layers, delay = 0) {
+  const frames = [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(260px)', opacity: 0 }];
+  return Promise.all(layers.map((l) => play(l, frames, { duration: 600, delay, easing: 'cubic-bezier(.55,0,.75,.4)' })));
+}
+
+function pill(cls, html, top) {
+  const p = el('div', null, html);
+  p.className = `pill ${cls}`;
+  if (top) p.style.top = top + 'px';
+  stage.appendChild(p);
+  play(p, [{ opacity: 0, transform: 'translate(-50%,10px)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  return {
+    el: p,
+    remove: () => play(p, [{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).then(() => p.remove()),
+  };
+}
+
+// --------------------------------------------------------------- the scene
+
+/** One media's visit: its drive, its flying copy and its seated parts. */
+class Scene {
+  constructor(media) {
+    this.media = media;
+    this.kind = media.kind;
+    this.cfg = FLIGHT[this.kind];
+    this.token = new Token();
+    this.dev = buildDevice(this.kind, media);
+    this.back = el('div', 'position:absolute;inset:0;z-index:12;pointer-events:none');
+    this.front = el('div', 'position:absolute;inset:0;z-index:13;pointer-events:none');
+    this.back.appendChild(this.dev.back);
+    this.front.appendChild(this.dev.front);
+    this.clip = el('div', `position:absolute;left:0;top:0;width:1280px;height:${this.cfg.clipH}px;overflow:hidden;z-index:14;pointer-events:none`);
+    this.flightBox = el('div');
+    this.flightBox.className = 'flight';
+    this.drawn = renderMedia(this.kind, media.label);
+    this.flightBox.appendChild(this.drawn.el);
+    this.clip.appendChild(this.flightBox);
+    stage.append(this.back, this.front, this.clip);
+    this.flightBox.style.opacity = '0';
+    const p = this.dev.parts;
+    this.spinner = p.spin ? new Spinner(p.spin) : null;
+    this.jitter = p.body ? new Jitter(p.body) : null;
+    this.dropped = false;
+  }
+
+  sleep(ms) { return sleep(ms, this.token); }
+
+  /** Shadow under the flying media: big while it's held up, tight as it reaches the slot. */
+  shadow(duration, delay = 0, inward = true) {
+    const hi = 'drop-shadow(0 26px 32px rgba(0,0,0,0.55))', lo = 'drop-shadow(0 6px 6px rgba(0,0,0,0.45))';
+    return play(this.flightBox, inward ? [{ filter: hi }, { filter: hi, offset: 0.45 }, { filter: lo }] : [{ filter: lo }, { filter: hi, offset: 0.4 }, { filter: hi }], { duration, delay, easing: 'ease-in-out' });
+  }
+
+  async present() {
+    const box = this.flightBox;
+    box.style.opacity = '1';
+    dimTo(0.62);
+    riseDevice([this.back, this.front]);
+    synth.pop();
+    const [frames, duration] = springFrames((p) => ({
+      transform: `translate(-50%,-50%) scale(${lerp(0.2, 1, p)}) rotate(${lerp(-10, 0, Math.min(1.15, p))}deg)`,
+      opacity: Math.min(1, p * 1.8),
+      filter: 'drop-shadow(0 26px 32px rgba(0,0,0,0.55))',
+    }), { stiffness: 170, damping: 13 });
+    play(box, frames, { duration });
+    // A gentle hover while it waits, like it's being held up to the drive
+    await this.sleep(350);
+    const m = this.media;
+    this.caption = pill('caption', `<span class="dot" style="background:${esc(m.accent)}"></span><span style="font-size:13px;font-weight:600">${esc(m.kindLabel)} inserted</span><span style="font-size:12.5px;color:#a3a8b1">${esc(m.caption)}</span>`);
+    return this.sleep(800);
+  }
+
+  async insert() {
+    const c = this.cfg;
+    this.caption?.remove();
+    if (this.kind === 'umd') this.door(true);
+    const fly = play(this.flightBox, c.in.frames, { duration: c.in.duration, easing: c.in.easing });
+    this.shadow(c.in.duration);
+    const k = this.kind;
+    setTimeout(() => {
+      if (this.token.cancelled) return;
+      if (k === 'floppy') synth.floppyInsert();
+      if (k === 'usb') synth.usbIn();
+      if (k === 'cd') synth.cdPull();
+      if (k === 'umd') synth.umdIn();
+    }, c.soundAt);
+    if (k === 'floppy' && this.drawn.parts.shutter) {
+      play(this.drawn.parts.shutter, [{ transform: 'translateX(0)' }, { transform: 'translateX(-30px)' }], { duration: 260, delay: c.in.duration * c.shutterAt, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    }
+    await fly;
+    this.seat();
+    return this.sleep(Math.max(0, 1150 - c.in.duration));
+  }
+
+  /** Swap the flying copy for the drive's own seated parts. */
+  seat() {
+    const p = this.dev.parts;
+    if (p.seat) p.seat.style.opacity = '1';
+    if (p.seated) p.seated.style.opacity = '1';
+    if (p.spindleBox) p.spindleBox.style.opacity = '1';
+    if (p.wellDisc) play(p.wellDisc, [{ opacity: 0 }, { opacity: 0.85 }], { duration: 300 });
+    if (this.kind === 'usb' || this.kind === 'umd') this.flightBox.style.opacity = '0';
+  }
+
+  unseat() {
+    const p = this.dev.parts;
+    if (p.seat) p.seat.style.opacity = '0';
+    if (p.seated) p.seated.style.opacity = '0';
+    if (p.wellDisc) p.wellDisc.style.opacity = '0';
+    this.flightBox.style.opacity = '1';
+  }
+
+  door(open) {
+    const d = this.dev.parts.door;
+    if (!d) return Promise.resolve();
+    if (open) return play(d, [{ transform: getComputedStyle(d).transform }, { transform: 'perspective(700px) rotateX(105deg)' }], { duration: 420, easing: 'cubic-bezier(.3,.7,.2,1)' });
+    const [frames, duration] = springFrames((p) => ({ transform: `perspective(700px) rotateX(${lerp(105, 0, p)}deg)` }), { stiffness: 260, damping: 18 });
+    return play(d, frames, { duration });
+  }
+
+  async read(status) {
+    const m = this.media, p = this.dev.parts, k = this.kind;
+    const readout = status.el.querySelector('.readout');
+    const say = (t) => { readout.textContent = t; };
+    let dur = 2400;
+    const timers = [];
+    const later = (ms, fn) => timers.push(setTimeout(() => !this.token.cancelled && fn(), ms));
+    if (k === 'floppy') {
+      synth.floppySeek(2.4);
+      p.led.activity(0.85);
+      this.jitter.start(0.7);
+      let trk = 0;
+      const iv = setInterval(() => {
+        trk = Math.max(0, Math.min(79, trk + Math.round((Math.random() - 0.35) * 14)));
+        say(`TRK ${String(trk).padStart(2, '0')} · reading ${m.vol}`);
+      }, 85);
+      timers.push(iv);
+    } else if (k === 'cd') {
+      dur = 2600;
+      synth.cdClamp();
+      later(250, () => synth.cdSpin(2.3));
+      this.spinner.set(225, 2.5);
+      p.lcd.textContent = '8x';
+      say('Spinning up · 8x');
+      p.led.activity(0.5);
+      later(900, () => { this.spinner.set(720, 2); p.lcd.textContent = '24x'; say('Spinning up · 24x'); });
+      later(1700, () => { this.spinner.set(2571, 1.8); p.lcd.textContent = '52x'; say('52x · reading table of contents'); this.jitter.start(0.5); p.led.activity(0.9); });
+    } else if (k === 'umd') {
+      dur = 2800;
+      this.door(false);
+      synth.umdDoor();
+      later(200, () => synth.umdSpin(2.5));
+      this.spinner.set(225, 2.5);
+      say('Spinning up UMD');
+      p.led.activity(0.6);
+      const id = m.umd?.discId || m.vol;
+      later(800, () => { this.spinner.set(720, 2); say(`Reading UMD_DATA.BIN · ${id}`); });
+      later(1600, () => { this.spinner.set(2571, 1.8); say('Parsing PARAM.SFO, ICON0, PIC1'); p.led.activity(0.9); });
+      later(2300, () => say('Mounting as USB mass storage'));
+    } else {
+      dur = 1500;
+      say(`Mounting ${m.vol}${m.fs ? ' · ' + m.fs : ''}`);
+      let on = false;
+      const iv = setInterval(() => { on = !on; p.stickLed.set(on); }, 110);
+      timers.push(iv);
+      p.hubLed.steady(true);
+    }
+    await this.sleep(dur);
+    timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    this.jitter?.stop();
+    p.led?.steady(false);
+    p.stickLed?.steady(true);
+    if (this.spinner) this.spinner.set(225, 1.2);
+    if (p.lcd) p.lcd.textContent = 'READY';
+  }
+
+  async ejectOut() {
+    const c = this.cfg, k = this.kind;
+    synth.eject(k);
+    this.dev.parts.led?.activity(0.7);
+    if (this.spinner) this.spinner.set(0, 3);
+    this.dev.parts.stickLed?.steady(false);
+    this.dev.parts.hubLed?.steady(false);
+    if (k === 'umd') {
+      await this.door(true);
+      this.dev.parts.spindleBox.style.opacity = '0';
+    }
+    this.unseat();
+    await play(this.flightBox, c.out.frames, { duration: c.out.duration, delay: k === 'umd' ? 0 : c.out.delay || 0, easing: c.out.easing });
+    this.dev.parts.led?.steady(false);
+  }
+
+  async drop(delay = 0) {
+    if (this.dropped) return;
+    this.dropped = true;
+    await dropDevice([this.back, this.front], delay);
+  }
+
+  async rise() {
+    if (!this.dropped) return;
+    this.dropped = false;
+    await riseDevice([this.back, this.front]);
+  }
+
+  dispose() {
+    this.token.cancel();
+    this.spinner?.stop();
+    this.jitter?.stop();
+    Object.values(this.dev.parts).forEach((p) => p?.stopActivity?.());
+    this.back.remove();
+    this.front.remove();
+    this.clip.remove();
+  }
+}
+
+// ------------------------------------------------------------------- cards
+
+let cardOpen = 0;
+function interactive(on) {
+  cardOpen += on ? 1 : -1;
+  invoke('overlay_interactive', { on: cardOpen > 0 });
+}
+
+/** Shows a card; resolves with the action chosen ('close' on Esc / timeout). */
+function showCard(card, { timeout = 0 } = {}) {
+  stage.appendChild(card);
+  interactive(true);
+  play(card, [{ opacity: 0, transform: 'scale(.94) translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
+  card.querySelector('[data-act].primary, [data-act]')?.focus({ preventScroll: true });
+  let resolve;
+  const done = new Promise((r) => (resolve = r));
+  let timer = null, hovering = false;
+  const arm = () => { if (timeout && !hovering) { clearTimeout(timer); timer = setTimeout(() => resolve('close'), timeout); } };
+  card.addEventListener('mouseenter', () => { hovering = true; clearTimeout(timer); });
+  card.addEventListener('mouseleave', () => { hovering = false; arm(); });
+  card.addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) resolve(a.dataset.act); });
+  const onKey = (e) => { if (e.key === 'Escape') resolve('close'); };
+  addEventListener('keydown', onKey);
+  arm();
+  const close = async () => {
+    clearTimeout(timer);
+    removeEventListener('keydown', onKey);
+    await play(card, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97) translateY(6px)' }], { duration: 220, easing: 'ease-in' });
+    card.remove();
+    interactive(false);
+  };
+  return { done, close, resolve };
+}
+
+function titlebar(title, badge = '') {
+  return `<div class="titlebar"><div class="lights"><button data-act="close" aria-label="Close"></button><span></span><span></span></div><span class="title">${esc(title)}</span>${badge || '<span style="width:49px"></span>'}</div>`;
+}
+
+function mediaThumb(media, size, scale) {
+  const box = el('div', `width:${size}px;height:${size}px;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;background:#15171b`);
+  const inner = el('div', `flex-shrink:0;transform:scale(${scale})`);
+  inner.appendChild(renderMedia(media.kind, media.label).el);
+  box.appendChild(inner);
+  return box;
+}
+
+const DLG = { floppy: 0.2, cd: 0.17, usb: 0.19, umd: 0.25 };
+
+function askCard(media) {
+  const c = el('div', 'left:420px;top:140px;width:440px;box-sizing:border-box;padding:22px;display:flex;flex-direction:column;gap:16px');
+  c.className = 'card';
+  c.setAttribute('role', 'dialog');
+  c.setAttribute('aria-label', `Run ${media.app}?`);
+  const head = el('div', 'display:flex;align-items:center;gap:14px');
+  head.appendChild(mediaThumb(media, 60, DLG[media.kind] || 0.2));
+  head.appendChild(el('div', 'display:flex;flex-direction:column;gap:3px', `<span class="grotesk" style="font-size:20px;font-weight:700">Run ${esc(media.app || media.vol)}?</span><span class="muted" style="font-size:12.5px">${esc(media.kindLabel)} · ${esc(media.vol)}</span>`));
+  c.appendChild(head);
+  c.appendChild(el('p', 'margin:0;font-size:13px;line-height:1.5;color:#c9cdd4', 'This label includes a launch command. Slotload will run it from the mounted volume.'));
+  const code = el('code');
+  code.className = 'cmd';
+  code.textContent = `$ ${media.run}`;
+  c.appendChild(code);
+  c.appendChild(media.signed
+    ? el('div', 'display:flex;align-items:center;gap:8px;font-size:12px;color:#9fd8b4', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Label carries a signature (not verified yet)</span>')
+    : el('div', 'display:flex;align-items:center;gap:8px;font-size:12px;color:#ffb547', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg><span>Unsigned label. Only run it if you trust this media.</span>'));
+  c.appendChild(el('div', 'display:flex;justify-content:flex-end;gap:10px', '<button class="btn" data-act="files">Just open files</button><button class="btn primary" data-act="run">Run</button>'));
+  return c;
+}
+
+function sizeText(n) {
+  if (n === Number.MAX_SAFE_INTEGER || n > 1e18) return 'folder';
+  if (n >= 1e9) return (n / 1e9).toFixed(1) + ' GB';
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + ' MB';
+  if (n >= 1e3) return Math.round(n / 1e3) + ' KB';
+  return n + ' B';
+}
+
+function filesCard(media) {
+  const c = el('div', 'left:380px;top:130px;width:520px');
+  c.className = 'card win';
+  const files = media.files || [];
+  const note = media.run
+    ? 'Opened the files instead of running the label\'s launch command.'
+    : 'No launch manifest on this disk, so nothing ran. The label still shows, and the files open instead.';
+  const rows = files.map(([name, size], i) => `<div role="listitem" style="display:flex;align-items:center;gap:12px;padding:10px 6px;${i < files.length - 1 ? 'border-bottom:1px solid rgba(255,255,255,0.06);' : ''}font-size:13px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a3a8b1" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/></svg>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span><span class="muted" style="font-size:12px">${sizeText(size)}</span></div>`).join('');
+  c.innerHTML = `${titlebar(media.vol)}
+    <div style="padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:10px;background:#1f2229;font-size:13px;line-height:1.45;color:#c9cdd4">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9fb0ff" stroke-width="2" stroke-linecap="round" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0.01"/></svg>
+        <span>${esc(note)}</span></div>
+      <div role="list" style="display:flex;flex-direction:column">${rows || '<span class="muted" style="font-size:13px;padding:6px">Empty</span>'}</div>
+    </div>
+    <div class="footer"><button class="btn ghost" data-act="open">Open in ${navigator.platform.startsWith('Mac') ? 'Finder' : 'file manager'}</button><button class="btn solid" data-act="eject">Eject ${esc(media.vol)}</button></div>`;
+  return c;
+}
+
+function umdCard(media) {
+  const u = media.umd || {};
+  const c = el('div', 'left:340px;top:92px;width:600px');
+  c.className = 'card win';
+  const field = (k, v, mono) => `<div style="display:flex;flex-direction:column;gap:4px"><span class="muted" style="font-size:11.5px">${k}</span><span style="font-size:13px;font-weight:500${mono ? ";font-family:'JetBrains Mono',monospace" : ''}">${esc(v || '—')}</span></div>`;
+  const icon = u.iconUrl
+    ? `<img src="${u.iconUrl}" alt="" style="width:144px;height:80px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);box-shadow:0 10px 24px rgba(0,0,0,0.45);object-fit:cover">`
+    : `<div style="width:144px;height:80px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:8px;background:#13263b;border:1px solid rgba(255,255,255,0.18);box-shadow:0 10px 24px rgba(0,0,0,0.45);color:#ffd166"><svg width="38" height="38" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="40" width="40" height="14" rx="4"/><path d="M32 40L28 20"/><circle cx="27" cy="14" r="6"/><circle cx="44" cy="47" r="2.5"/></svg><span class="grotesk" style="font-size:15px;font-weight:700;line-height:1;color:#e8f4ff">${esc((u.title || media.vol).split(' ').slice(0, 2).join('\n'))}</span></div>`;
+  const hero = u.backgroundUrl
+    ? `background-image:linear-gradient(180deg, rgba(13,27,42,0.25), rgba(13,27,42,0.85)), url(${u.backgroundUrl});background-size:cover;background-position:center`
+    : 'background-color:#0d1b2a;background-image:repeating-linear-gradient(115deg, rgba(255,209,102,0.07) 0 2px, transparent 2px 22px)';
+  c.innerHTML = `${titlebar(media.vol, '<span style="padding:3px 8px;border-radius:6px;background:#22303f;font:500 10.5px/1.3 \'JetBrains Mono\',monospace;color:#9fd0ff">USB MASS STORAGE</span>')}
+    <div style="display:flex;align-items:flex-end;gap:18px;height:128px;box-sizing:border-box;padding:0 22px 18px;${hero}">
+      <div style="flex-shrink:0">${icon}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><span class="mono" style="font-size:10.5px;font-weight:600;letter-spacing:0.14em;color:#ffd166">${esc(u.category || 'UMD GAME')}</span><span class="grotesk" style="font-size:28px;font-weight:700;line-height:1.05;color:#fff">${esc(u.title || media.app || media.vol)}</span></div>
+    </div>
+    <div style="padding:18px 22px;display:flex;flex-direction:column;gap:16px">
+      <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:14px 18px">
+        ${field('Disc ID', u.discId, true)}${field('Region', u.region)}${field('Size', u.size)}
+        ${field('Disc version', u.discVersion, true)}${field('Needs firmware', u.firmware, true)}${field('Parental level', u.parental)}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${(u.files || []).map((f) => `<span class="chip">${esc(f)}</span>`).join('')}</div>
+      <span class="mono muted" style="font-size:11.5px">Read-only · ${esc(media.mount || '')} · open UMD9660.ISO in PPSSPP to play</span>
+    </div>
+    <div class="footer"><button class="btn ghost" data-act="open">Open volume</button><button class="btn solid" data-act="eject">Eject</button></div>`;
+  return c;
+}
+
+// ------------------------------------------------------------- sequences
+
+let scene = null;          // the visit on screen
+let cardCtl = null;        // its card, if one is up
+const ejecting = new Set(); // mounts we're ejecting ourselves (their removal event is expected)
+
+async function insertSeq(media, opts) {
+  const s = new Scene(media);
+  scene = s;
+  await s.present();
+  if (s.token.cancelled) return;
+  await s.insert();
+  if (s.token.cancelled) return;
+  const status = pill('status', '<span class="dot blink" style="width:7px;height:7px;background:#ffb547"></span><span class="readout"></span>');
+  await s.read(status);
+  status.remove();
+  if (s.token.cancelled) return;
+  await after(s, opts);
+}
+
+/** The card after reading, and what the user picks on it. */
+async function after(s, opts) {
+  const m = s.media;
+  let action;
+  if (m.run && opts.askBeforeLaunch) {
+    cardCtl = showCard(askCard(m));
+    action = await cardCtl.done;
+    await cardCtl.close();
+    cardCtl = null;
+    if (action === 'run') return launched(s, opts);
+    if (action === 'close') return finish(s);
+  } else if (m.run) {
+    return launched(s, opts);
+  }
+  // Files (or the UMD's details): the drive steps aside while the card is up.
+  dimTo(0.4);
+  s.drop(1400);
+  cardCtl = showCard(m.kind === 'umd' ? umdCard(m) : filesCard(m), { timeout: 12000 });
+  for (;;) {
+    action = await cardCtl.done;
+    if (action === 'open') {
+      if (m.mount) invoke('open_volume', { mount: m.mount });
+      cardCtl.done = new Promise((r) => (cardCtl.resolve = r));
+      // keep the card open after opening the folder
+      const card = stage.querySelector('.card');
+      card?.addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) cardCtl.resolve(a.dataset.act); }, { once: true });
+      continue;
+    }
+    break;
+  }
+  await cardCtl.close();
+  cardCtl = null;
+  if (action === 'eject') return ejectNow(s, opts);
+  return finish(s);
+}
+
+async function launched(s, opts) {
+  const m = s.media;
+  synth.launch();
+  if (!opts.demo && m.mount) {
+    try { await invoke('launch', { mount: m.mount, command: m.run }); }
+    catch (e) { const p = pill('caption', `<span class="dot" style="background:#ff6b6b"></span><span style="font-size:13px">Couldn't run it: ${esc(e)}</span>`, 470); await s.sleep(2600); p.remove(); return finish(s); }
+  }
+  const p = pill('caption', `<span class="dot" style="background:${esc(m.accent)}"></span><span style="font-size:13px;font-weight:600">Running ${esc(m.app || m.vol)}</span><span style="font-size:12.5px;color:#a3a8b1">from ${esc(m.vol)}</span>`, 470);
+  dimTo(0.4);
+  await s.sleep(1800);
+  p.remove();
+  return finish(s);
+}
+
+/** Eject from a card: the drive comes back up, the media flies out, the drive leaves. */
+async function ejectNow(s, opts) {
+  if (s.media.mount && !opts.demo) {
+    ejecting.add(s.media.mount);
+    invoke('eject_volume', { mount: s.media.mount }).catch(() => ejecting.delete(s.media.mount));
+  }
+  dimTo(0.62);
+  await s.rise();
+  await s.sleep(200);
+  await s.ejectOut();
+  await s.drop();
+  return finish(s, true);
+}
+
+async function finish(s, alreadyDropped = false) {
+  if (!alreadyDropped) s.drop();
+  await dimTo(0, 420);
+  s.dispose();
+  if (scene === s) scene = null;
+}
+
+/** A volume left without us ejecting it: show it coming out of its drive. */
+async function ejectSeq(media) {
+  if (media.mount && ejecting.delete(media.mount)) return;
+  const s = new Scene(media);
+  scene = s;
+  // Start settled: media seated, drive idle
+  const c = s.cfg;
+  s.flightBox.style.opacity = '1';
+  s.flightBox.animate([{ transform: c.in.frames[c.in.frames.length - 1].transform }], { duration: 0, fill: 'forwards' });
+  s.seat();
+  if (s.dev.parts.door) s.dev.parts.door.style.transform = 'perspective(700px) rotateX(0deg)';
+  if (s.dev.parts.wellDisc) s.dev.parts.wellDisc.style.opacity = '0.85';
+  s.dev.parts.stickLed?.steady(true);
+  s.dev.parts.hubLed?.steady(true);
+  if (s.dev.parts.lcd) s.dev.parts.lcd.textContent = 'READY';
+  s.spinner?.set(225, 50);
+  dimTo(0.62);
+  await riseDevice([s.back, s.front]);
+  await s.sleep(250);
+  await s.ejectOut();
+  await s.drop();
+  await finish(s, true);
+}
+
+// ------------------------------------------------------------------- queue
+
+const queue = [];
+let running = false;
+
+async function pump() {
+  if (running) return;
+  running = true;
+  while (queue.length) {
+    const job = queue.shift();
+    try { await job(); } catch (e) { console.error(e); }
+  }
+  running = false;
+  if (cardOpen > 0) { cardOpen = 0; }
+  invoke('overlay_done');
+}
+
+function enqueue(job) {
+  queue.push(job);
+  pump();
+}
+
+function configure(opts) {
+  synth.enabled = !!opts.sound;
+}
+
+function onInsert({ media, pack, sound, askBeforeLaunch }, demo = false) {
+  enqueue(async () => {
+    configure({ sound: sound && media.insertSound !== false });
+    const opts = { askBeforeLaunch, demo };
+    if (pack && !FLIGHT[media.kind]) return runPack({ stage, media, pack, synth, opts, dimTo, showCard, filesCard, invoke });
+    if (pack?.base && FLIGHT[pack.base]) media = { ...media, kind: pack.base };
+    return insertSeq(media, opts);
+  });
+}
+
+function onEject({ media, pack, sound }) {
+  // The media on screen is being removed: cut its card short and eject it now.
+  if (scene && cardCtl && scene.media.mount && scene.media.mount === media.mount) {
+    ejecting.delete(media.mount);
+    cardCtl.resolve('eject-external');
+    return;
+  }
+  enqueue(async () => {
+    configure({ sound: sound && media.insertSound !== false });
+    if (pack && !FLIGHT[media.kind]) return runPack({ stage, media, pack, synth, opts: { eject: true }, dimTo, showCard, filesCard, invoke });
+    if (pack?.base && FLIGHT[pack.base]) media = { ...media, kind: pack.base };
+    return ejectSeq(media);
+  });
+}
+
+if (tauri) {
+  tauri.event.listen('slot://insert', (e) => onInsert(e.payload));
+  tauri.event.listen('slot://eject', (e) => onEject(e.payload));
+  tauri.event.listen('slot://demo', (e) => {
+    const m = SAMPLES[e.payload.id];
+    if (m) onInsert({ media: { files: [], mount: '', insertSound: true, ...m }, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
+  });
+} else {
+  // Opened in a plain browser (development): ?demo=starfall plays a sample.
+  const id = new URLSearchParams(location.search).get('demo');
+  document.body.style.background = '#2a2d33';
+  if (id && SAMPLES[id]) setTimeout(() => onInsert({ media: { files: [], mount: '', ...SAMPLES[id] }, sound: true, askBeforeLaunch: true }, true), 300);
+}
+
+window.slotload = { onInsert, onEject, SAMPLES, reduced };

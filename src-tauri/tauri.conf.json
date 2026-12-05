@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Slotload",
+  "version": "0.1.0",
+  "identifier": "com.iokig.slotload",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; script-src 'self'; frame-src 'self' blob:",
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Insert media, watch it load",
+    "longDescription": "Slotload sits in the tray and animates the drives you plug in: floppies, CDs, USB drives and PSP UMDs slide into a drive on screen, with labels and launch commands read from the media.",
+    "copyright": "MIT License",
+    "resources": { "../packs": "packs" },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": null },
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
+}

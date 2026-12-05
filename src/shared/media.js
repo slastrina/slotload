@@ -1,0 +1,133 @@
+// Media drawing: a floppy, CD, USB stick or UMD with its label, from a label design
+// { body, labelBg, lined, items: [...] } (the shape Label Studio writes). A port of the design's
+// Media component, plus named parts (the floppy's shutter, the USB LED) the animations move.
+
+export const DIMS = {
+  floppy: { w: 240, h: 250, lb: { l: 11, t: 44, w: 78, h: 50, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
+  cd: { w: 300, h: 300, lb: { l: 2, t: 2, w: 96, h: 96, r: '50%', shadow: 'none' } },
+  usb: { w: 120, h: 286, lb: { l: 12, t: 17, w: 76, h: 50, r: '6px', shadow: '0 1px 1px rgba(0,0,0,0.2)' } },
+  umd: { w: 220, h: 222, lb: { l: 6.818, t: 4.505, w: 86.364, h: 85.586, r: '50%', shadow: 'none' } },
+};
+
+const FONTS = {
+  marker: "'Permanent Marker', cursive",
+  grotesk: "'Space Grotesk', sans-serif",
+  mono: "'JetBrains Mono', monospace",
+  sans: 'Inter, sans-serif',
+};
+
+const ART = {
+  rocket: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6c9 7 13 17 12 30l-5 7H25l-5-7c-1-13 3-23 12-30z"/><circle cx="32" cy="25" r="5"/><path d="M20 34l-8 11 10-2"/><path d="M44 34l8 11-10-2"/><path d="M28 48l4 10 4-10"/></svg>',
+  sun: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="currentColor"><path d="M11.2 22A24 24 0 0 1 52.8 22Z"/><rect x="9" y="25" width="46" height="4" rx="1"/><rect x="8" y="31" width="48" height="3" rx="1"/><rect x="8.6" y="36.5" width="46.8" height="2.2" rx="1"/><rect x="9.8" y="41" width="44.4" height="1.6" rx="0.8"/><g fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.55"><path d="M0 48h64M0 53h64M0 60h64"/><path d="M32 46v18M22 46l-12 18M42 46l12 18M12 46l-20 18M52 46l20 18"/></g></svg>',
+  joystick: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="40" width="40" height="14" rx="4"/><path d="M32 40L28 20"/><circle cx="27" cy="14" r="6"/><circle cx="44" cy="47" r="2.5"/></svg>',
+  terminal: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="12" width="50" height="40" rx="5"/><path d="M7 20h50"/><path d="M17 30l7 5-7 5"/><path d="M29 41h14"/></svg>',
+  note: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 46V15l26-6v31"/><path d="M24 23l26-6"/><circle cx="18" cy="46" r="6"/><circle cx="44" cy="40" r="6"/></svg>',
+  star: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M32 7l7.6 15.4 17 2.5-12.3 12 2.9 16.9L32 45.8l-15.2 8 2.9-16.9-12.3-12 17-2.5z"/></svg>',
+};
+
+const DISC_CONIC = 'conic-gradient(from 30deg, #cfd4da, #f4f6f8, #b8bfc7, #eceff2, #c3c9d1, #f7f8fa, #cfd4da)';
+const DISC_RAINBOW = 'conic-gradient(from 210deg, rgba(255,60,160,0.16), rgba(60,200,255,0.16), rgba(255,230,60,0.16), rgba(120,255,160,0.12), rgba(255,60,160,0.16))';
+
+function el(tag, style, html) {
+  const e = document.createElement(tag);
+  if (style) e.style.cssText = style;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+
+/** A label item (text, image or one of the built-in drawings). */
+function item(it) {
+  const box = el('div', `position:absolute;left:${it.x ?? 0}%;top:${it.y ?? 0}%;width:${it.w ? it.w + '%' : 'auto'};transform:rotate(${it.rot || 0}deg);color:${it.color || '#1b1c1f'};user-select:none`);
+  if (it.type === 'text') {
+    const t = el('div', `font-family:${FONTS[it.font] || FONTS.sans};font-size:${it.size || 16}px;font-weight:${it.weight || 400};line-height:1.05;letter-spacing:${it.ls || '0'};white-space:pre;text-align:${it.align || 'left'}`);
+    t.textContent = it.text ?? '';
+    box.appendChild(t);
+  } else if (it.type === 'image' && it.src) {
+    const img = el('img', 'display:block;width:100%;height:auto;border-radius:2px');
+    img.src = it.src;
+    img.alt = it.alt || '';
+    img.draggable = false;
+    box.appendChild(img);
+  } else if (it.type === 'art' && ART[it.art]) {
+    box.innerHTML = ART[it.art];
+  }
+  return box;
+}
+
+/**
+ * Draws a piece of media. Returns { el, parts } where parts holds the elements animations
+ * move: shutter (floppy), led (usb), label.
+ */
+export function renderMedia(kind, design = {}, opts = {}) {
+  const k = DIMS[kind] ? kind : 'floppy';
+  const d = DIMS[k];
+  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea' }[k];
+  const paper = design.labelBg || '#fbf8ef';
+  const lined = (design.lined ?? true) && k === 'floppy';
+  const root = el('div', `position:relative;width:${d.w}px;height:${d.h}px;font-family:Inter,sans-serif;color:#1b1c1f`);
+  if (k === 'cd') root.style.cssText += ';-webkit-mask-image:radial-gradient(circle at center, transparent 0 15px, #000 15.5px);mask-image:radial-gradient(circle at center, transparent 0 15px, #000 15.5px)';
+  const parts = {};
+
+  if (k === 'floppy') {
+    root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:6px 4px 8px 8px;clip-path:polygon(0 0, 91% 0, 100% 8%, 100% 100%, 0 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 -10px 18px rgba(0,0,0,0.22), inset 0 8px 14px rgba(255,255,255,0.06)`));
+    // The window under the shutter: dark disk surface, visible when the shutter slides open.
+    root.appendChild(el('div', 'position:absolute;left:44%;top:6%;width:13%;height:24%;border-radius:2px;background:#4a3a2a;box-shadow:inset 0 1px 3px rgba(0,0,0,0.7)'));
+    const shutter = el('div', 'position:absolute;left:24%;top:0;width:54%;height:37%;border-radius:0 0 3px 3px;background:linear-gradient(180deg, #e2e5e9 0%, #b5bac1 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.25)');
+    shutter.appendChild(el('div', 'position:absolute;left:60%;top:16%;width:22%;height:60%;border-radius:2px;background:#2a2c30;box-shadow:inset 0 1px 2px rgba(0,0,0,0.6)'));
+    shutter.appendChild(el('div', 'position:absolute;left:0;right:0;bottom:8%;height:1px;background:rgba(0,0,0,0.12)'));
+    root.appendChild(shutter);
+    parts.shutter = shutter;
+    root.appendChild(el('div', 'position:absolute;left:5%;bottom:2.5%;width:11px;height:11px;border-radius:1px;background:rgba(0,0,0,0.5)'));
+    root.appendChild(el('div', 'position:absolute;right:5%;bottom:2.5%;width:11px;height:11px;border-radius:1px;background:rgba(0,0,0,0.5)'));
+  }
+  if (k === 'cd') {
+    root.appendChild(el('div', `position:absolute;inset:0;border-radius:50%;background:${DISC_CONIC};box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12)`));
+    root.appendChild(el('div', `position:absolute;inset:0;border-radius:50%;background:${DISC_RAINBOW}`));
+  }
+  if (k === 'usb') {
+    const plug = el('div', 'position:absolute;left:28px;top:222px;width:64px;height:64px;border-radius:2px 2px 4px 4px;background:linear-gradient(90deg, #9ea4ab 0%, #e3e6ea 45%, #b3b9c0 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.15)');
+    plug.appendChild(el('div', 'position:absolute;left:12px;top:16px;width:12px;height:9px;border-radius:1px;background:#2a2c30'));
+    plug.appendChild(el('div', 'position:absolute;right:12px;top:16px;width:12px;height:9px;border-radius:1px;background:#2a2c30'));
+    root.appendChild(plug);
+    root.appendChild(el('div', `position:absolute;left:0;top:0;width:120px;height:230px;border-radius:16px 16px 10px 10px;background:${body};box-shadow:inset 0 0 0 1px rgba(255,255,255,0.12), inset 0 -10px 18px rgba(0,0,0,0.2), inset 0 8px 12px rgba(255,255,255,0.12)`));
+    root.appendChild(el('div', 'position:absolute;left:52px;top:9px;width:16px;height:16px;border-radius:50%;background:rgba(0,0,0,0.35);box-shadow:inset 0 1px 2px rgba(0,0,0,0.5)'));
+    const led = el('div', 'position:absolute;left:50px;top:32px;width:20px;height:5px;border-radius:3px;background:#2a3b31');
+    root.appendChild(led);
+    parts.led = led;
+  }
+  if (k === 'umd') {
+    root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:110px 110px 24px 24px / 106px 106px 24px 24px;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), inset 0 -8px 14px rgba(0,0,0,0.1), inset 0 6px 10px rgba(255,255,255,0.5), 0 1px 0 rgba(255,255,255,0.4)`));
+    root.appendChild(el('div', 'position:absolute;left:9px;top:4px;width:202px;height:202px;border-radius:50%;background:rgba(0,0,0,0.06);box-shadow:inset 0 1px 3px rgba(0,0,0,0.25)'));
+    root.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_CONIC}`));
+    root.appendChild(el('div', `position:absolute;left:13px;top:8px;width:194px;height:194px;border-radius:50%;background:${DISC_RAINBOW}`));
+    root.appendChild(el('div', 'position:absolute;left:12px;bottom:7px;width:28px;height:7px;border-radius:4px;background:rgba(0,0,0,0.08);box-shadow:inset 0 1px 1px rgba(0,0,0,0.15)'));
+    root.appendChild(el('div', 'position:absolute;right:12px;bottom:7px;width:14px;height:7px;border-radius:4px;background:rgba(0,0,0,0.08);box-shadow:inset 0 1px 1px rgba(0,0,0,0.15)'));
+  }
+
+  const lb = d.lb;
+  const paperCss = lined ? `repeating-linear-gradient(180deg, transparent 0 15px, rgba(70,100,170,0.22) 15px 16px), ${paper}` : paper;
+  const label = el('div', `position:absolute;left:${lb.l}%;top:${lb.t}%;width:${lb.w}%;height:${lb.h}%;border-radius:${lb.r};background:${paperCss};overflow:hidden;box-shadow:${lb.shadow}`);
+  (design.items || []).forEach((it) => label.appendChild(item(it)));
+  root.appendChild(label);
+  parts.label = label;
+
+  if (k === 'umd') {
+    root.appendChild(el('div', 'position:absolute;left:13px;top:8px;width:194px;height:194px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.18);pointer-events:none'));
+    const hub = el('div', 'position:absolute;left:77px;top:72px;width:66px;height:66px;border-radius:50%;background:rgba(244,245,247,0.94);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.15);pointer-events:none');
+    hub.appendChild(el('div', 'position:absolute;left:11px;top:11px;width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(0,0,0,0.08)'));
+    root.appendChild(hub);
+  }
+  if (k === 'cd') {
+    const hub = el('div', 'position:absolute;left:98px;top:98px;width:104px;height:104px;border-radius:50%;background:rgba(226,231,236,0.5);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.14), 0 0 0 1px rgba(255,255,255,0.35);pointer-events:none');
+    hub.appendChild(el('div', 'position:absolute;left:20px;top:20px;width:64px;height:64px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(0,0,0,0.1)'));
+    root.appendChild(hub);
+  }
+  if (opts.led && parts.led) setLed(parts.led, true);
+  return { el: root, parts };
+}
+
+export function setLed(led, on) {
+  if (!led) return;
+  led.style.background = on ? '#7dffb0' : '#2a3b31';
+  led.style.boxShadow = on ? '0 0 8px rgba(125,255,176,0.9)' : 'none';
+}

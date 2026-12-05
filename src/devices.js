@@ -1,0 +1,201 @@
+// The built-in drives: a 3.5" floppy drive, a slot-loading CD drive, a USB hub and a handheld
+// with a UMD door. Drawn in the design's 1280x800 stage coordinates, with the flight paths
+// (insert and eject keyframes) taken from the design so the motion matches it exactly.
+
+import { renderMedia } from './shared/media.js';
+import { Led } from './shared/motion.js';
+
+function el(tag, style, html) {
+  const e = document.createElement(tag);
+  if (style) e.style.cssText = style;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+
+const MONO = "'JetBrains Mono', monospace";
+const T = (y, extra = '') => `translate(-50%,-50%) translateY(${y}px) ${extra}`.trim();
+const P = (y, rx, s, r) => `translate(-50%,-50%) translateY(${y}px) perspective(700px) rotateX(${rx}deg) scale(${s}) rotate(${r}deg)`;
+
+/**
+ * Per kind: how long the slot clips the flying media (its top edge is the slot), the flight
+ * in/out keyframes, and where the media rests once seated.
+ */
+export const FLIGHT = {
+  floppy: {
+    clipH: 676,
+    in: { duration: 1100, easing: 'cubic-bezier(.5,0,.4,1)', frames: [
+      { offset: 0, transform: P(0, 0, 1, 0) },
+      { offset: 0.5, transform: P(251, 0, 0.76, 180) },
+      { offset: 0.62, transform: P(251, 0, 0.76, 180) },
+      { offset: 1, transform: P(470, -30, 0.76, 180) },
+    ] },
+    out: { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
+      { offset: 0, transform: P(470, -30, 0.76, 180), opacity: 1 },
+      { offset: 0.4, transform: P(251, 0, 0.76, 180), opacity: 1 },
+      { offset: 0.62, transform: P(215, 0, 0.8, 240), opacity: 1 },
+      { offset: 1, transform: P(90, 0, 0.86, 360), opacity: 0 },
+    ] },
+    // When the shutter starts sliding open, as a fraction of the insert
+    shutterAt: 0.55,
+    soundAt: 820,
+  },
+  cd: {
+    clipH: 658,
+    in: { duration: 1000, easing: 'cubic-bezier(.45,0,.35,1)', frames: [
+      { offset: 0, transform: P(0, 0, 1, 0) },
+      { offset: 0.5, transform: P(214, 0, 0.76, -40) },
+      { offset: 0.62, transform: P(214, 0, 0.76, -40) },
+      { offset: 1, transform: P(450, -30, 0.76, -40) },
+    ] },
+    out: { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
+      { offset: 0, transform: P(450, -30, 0.76, -40), opacity: 1 },
+      { offset: 0.4, transform: P(214, 0, 0.76, -40), opacity: 1 },
+      { offset: 0.62, transform: P(180, 0, 0.8, -60), opacity: 1 },
+      { offset: 1, transform: P(80, 0, 0.86, -100), opacity: 0 },
+    ] },
+    soundAt: 620,
+  },
+  usb: {
+    clipH: 708,
+    in: { duration: 1000, easing: 'cubic-bezier(.5,0,.4,1)', frames: [
+      { offset: 0, transform: T(0, 'scale(1)') },
+      { offset: 0.5, transform: T(289, 'scale(.62)') },
+      // a small search for the port: nudge, miss, line up, push home
+      { offset: 0.62, transform: T(289, 'translateX(3px) scale(.62)') },
+      { offset: 0.7, transform: T(291, 'translateX(-2px) scale(.62)') },
+      { offset: 0.78, transform: T(289, 'translateX(0px) scale(.62)') },
+      { offset: 0.92, transform: T(328, 'scale(.62)') },
+      { offset: 1, transform: T(324, 'scale(.62)') },
+    ] },
+    out: { duration: 1000, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
+      { offset: 0, transform: T(324, 'scale(.62)'), opacity: 1 },
+      { offset: 0.35, transform: T(289, 'scale(.62)'), opacity: 1 },
+      { offset: 1, transform: T(120, 'scale(.7)'), opacity: 0 },
+    ] },
+    seated: T(324, 'scale(0.62)'),
+    soundAt: 860,
+  },
+  umd: {
+    clipH: 800,
+    in: { duration: 1000, easing: 'cubic-bezier(.45,0,.35,1)', frames: [
+      { offset: 0, transform: T(0, 'scale(1)') },
+      { offset: 0.7, transform: T(345, 'scale(.62)') },
+      { offset: 1, transform: T(361, 'scale(.6)') },
+    ] },
+    out: { duration: 1000, delay: 300, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
+      { offset: 0, transform: T(361, 'scale(.6)'), opacity: 1 },
+      { offset: 1, transform: T(120, 'scale(.75)'), opacity: 0 },
+    ] },
+    seated: T(361, 'scale(0.6)'),
+    soundAt: 720,
+  },
+};
+
+const ledBox = (x, y, label, w = 18, h = 7) => {
+  const box = el('div', `position:absolute;left:${x}px;top:${y}px;display:flex;flex-direction:column;align-items:flex-start;gap:6px`);
+  const led = el('div', `width:${w}px;height:${h}px;border-radius:2px`);
+  box.appendChild(led);
+  box.appendChild(el('span', `font:600 9px/1 ${MONO};letter-spacing:0.12em;color:#9298a2`, label));
+  return { box, led };
+};
+
+const slot = (x, w, y = 4, r = 9) => [
+  el('div', `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:24px;box-sizing:border-box;border-radius:${r}px;border:1px solid rgba(255,255,255,0.05);background:#25272c`),
+  el('div', `position:absolute;left:${x + 9}px;top:${y + 6}px;width:${w - 18}px;height:12px;border-radius:6px;background:#060708;box-shadow:inset 0 2px 3px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.06)`),
+];
+
+/**
+ * Builds a drive. Returns { back, front, parts } where back sits under the flying media and
+ * front (the UMD door) over it.
+ */
+export function buildDevice(kind, media) {
+  const back = el('div', 'position:absolute;inset:0;pointer-events:none');
+  const front = el('div', 'position:absolute;inset:0;pointer-events:none');
+  const parts = {};
+
+  if (kind === 'floppy') {
+    const d = el('div', 'position:absolute;left:410px;top:660px;width:460px;height:128px;border-radius:10px;background:#2a2c31;box-shadow:inset 0 1px 0 rgba(255,255,255,0.09), inset 0 -2px 0 rgba(0,0,0,0.35), 0 24px 50px rgba(0,0,0,0.5)');
+    slot(118, 224).forEach((s) => d.appendChild(s));
+    const { box, led } = ledBox(28, 72, 'BUSY');
+    d.appendChild(box);
+    d.appendChild(el('div', `position:absolute;left:0;right:0;top:84px;text-align:center;font:500 10px/1 ${MONO};letter-spacing:0.16em;color:#9298a2`, 'SLOTLOAD FD-35 · 1.44 MB'));
+    const button = el('div', 'position:absolute;right:28px;top:76px;width:54px;height:18px;border-radius:5px;background:#3b3e45;box-shadow:inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 0 #1b1c20');
+    d.appendChild(button);
+    back.appendChild(d);
+    Object.assign(parts, { body: d, led: new Led(led), button });
+  }
+
+  if (kind === 'cd') {
+    const d = el('div', 'position:absolute;left:370px;top:640px;width:540px;height:150px;border-radius:12px;background:#25272c;box-shadow:inset 0 1px 0 rgba(255,255,255,0.09), inset 0 -2px 0 rgba(0,0,0,0.35), 0 24px 50px rgba(0,0,0,0.5)');
+    slot(128, 284, 6, 12).forEach((s) => d.appendChild(s));
+    const well = el('div', 'position:absolute;left:140px;top:40px;width:260px;height:94px;border-radius:10px;overflow:hidden;background:#050608;box-shadow:inset 0 2px 8px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.06)');
+    // The disc seen through the window, spinning once clamped.
+    const wellDisc = el('div', 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0.9);opacity:0');
+    const spin = el('div', 'will-change:transform');
+    spin.appendChild(renderMedia('cd', media.label).el);
+    wellDisc.appendChild(spin);
+    well.appendChild(wellDisc);
+    well.appendChild(el('div', 'position:absolute;inset:0;background:linear-gradient(115deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 38%, rgba(255,255,255,0) 60%);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);border-radius:10px'));
+    d.appendChild(well);
+    const lcd = el('div', `position:absolute;left:26px;top:50px;width:88px;height:40px;border-radius:6px;background:#13201a;box-shadow:inset 0 1px 3px rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;font:600 14px/1 ${MONO};color:#5fae80;text-shadow:0 0 6px rgba(125,255,176,0.35)`, 'OPEN');
+    d.appendChild(lcd);
+    d.appendChild(el('span', `position:absolute;left:28px;top:104px;font:500 9px/1 ${MONO};letter-spacing:0.14em;color:#9298a2`, 'SL-CD 52X SLOT'));
+    const { box, led } = ledBox(432, 52, 'READ');
+    d.appendChild(box);
+    d.appendChild(el('div', 'position:absolute;left:432px;top:96px;width:72px;height:20px;border-radius:5px;background:#3b3e45;box-shadow:inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 0 #1b1c20;display:flex;align-items:center;justify-content:center;color:#a3a8b1',
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6l6 7H6z"/><path d="M6 18h12"/></svg>'));
+    back.appendChild(d);
+    Object.assign(parts, { body: d, led: new Led(led), lcd, wellDisc, spin });
+  }
+
+  if (kind === 'usb') {
+    const d = el('div', 'position:absolute;left:490px;top:700px;width:300px;height:104px;border-radius:12px 12px 0 0;background:linear-gradient(180deg, #cdd1d6 0%, #9fa4ab 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.4), 0 20px 40px rgba(0,0,0,0.5)');
+    d.appendChild(el('div', 'position:absolute;left:0;right:0;top:0;height:16px;border-radius:12px 12px 0 0;background:#e4e7ea;border-bottom:1px solid #9aa0a7'));
+    [40, 126, 212].forEach((x) => d.appendChild(el('div', `position:absolute;left:${x}px;top:4px;width:48px;height:8px;border-radius:2px;background:#141619;overflow:hidden`, '<div style="height:3px;background:#2f6fed"></div>')));
+    d.appendChild(el('span', `position:absolute;left:20px;top:44px;font:600 9px/1 ${MONO};letter-spacing:0.16em;color:#33373e`, 'SLOTLOAD HUB'));
+    const hubLed = el('div', 'position:absolute;right:20px;top:44px;width:7px;height:7px;border-radius:50%;background:#56606b');
+    d.appendChild(hubLed);
+    back.appendChild(d);
+    // The stick once seated, drawn above the hub but clipped to the port.
+    const seat = el('div', 'position:absolute;left:0;top:0;width:1280px;height:708px;overflow:hidden;opacity:0');
+    const holder = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.usb.seated}`);
+    const stick = renderMedia('usb', media.label);
+    holder.appendChild(stick.el);
+    seat.appendChild(holder);
+    back.appendChild(seat);
+    Object.assign(parts, { body: d, hubLed: new Led(hubLed, { on: '#7dffb0', off: '#56606b', glow: 'rgba(125,255,176,0.8)', size: 8 }), seat, stickLed: new Led(stick.parts.led, { on: '#7dffb0', off: '#2a3b31', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
+  }
+
+  if (kind === 'umd') {
+    back.appendChild(el('div', 'position:absolute;left:400px;top:594px;width:120px;height:22px;border-radius:11px 11px 0 0;background:#2a2c31'));
+    back.appendChild(el('div', 'position:absolute;left:760px;top:594px;width:120px;height:22px;border-radius:11px 11px 0 0;background:#2a2c31'));
+    const d = el('div', 'position:absolute;left:340px;top:604px;width:600px;height:230px;border-radius:115px;background:#1f2126;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -20px 40px rgba(0,0,0,0.35), 0 24px 50px rgba(0,0,0,0.5)');
+    const grille = () => '<span style="width:3px;height:96px;border-radius:2px;background:rgba(255,255,255,0.05)"></span>'.repeat(4);
+    d.appendChild(el('div', 'position:absolute;left:76px;top:52px;display:flex;gap:7px', grille()));
+    d.appendChild(el('div', 'position:absolute;left:494px;top:52px;display:flex;gap:7px', grille()));
+    d.appendChild(el('div', 'position:absolute;left:230px;top:14px;width:140px;height:146px;border-radius:70px 70px 18px 18px / 68px 68px 18px 18px;background:#0b0c0e;box-shadow:inset 0 4px 10px rgba(0,0,0,0.85), 0 1px 0 rgba(255,255,255,0.06)'));
+    const { box, led } = ledBox(388, 40, 'DISC', 16, 6);
+    d.appendChild(box);
+    d.appendChild(el('div', 'position:absolute;left:388px;top:82px;width:42px;height:14px;border-radius:7px;background:#34373e;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08)'));
+    d.appendChild(el('span', `position:absolute;left:0;right:0;top:172px;text-align:center;font:500 9px/1 ${MONO};letter-spacing:0.16em;color:#9298a2`, 'SLOTLOAD HANDHELD · UMD'));
+    back.appendChild(d);
+    // Seated disc and the spindle seen through the door's window
+    const seated = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.umd.seated};opacity:0`);
+    seated.appendChild(renderMedia('umd', media.label).el);
+    back.appendChild(seated);
+    const spindleBox = el('div', 'position:absolute;left:610px;top:657px;width:60px;height:60px;opacity:0');
+    const spindle = el('div', 'position:relative;width:60px;height:60px;border-radius:50%;background:conic-gradient(from 0deg, #cfd4da, #f4f6f8, #9aa3ad, #eceff2, #c3c9d1, #f7f8fa, #cfd4da);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);will-change:transform');
+    spindle.appendChild(el('span', 'position:absolute;left:8px;top:27px;width:12px;height:4px;border-radius:2px;background:rgba(255,90,170,0.55)'));
+    spindle.appendChild(el('span', 'position:absolute;left:22px;top:22px;width:16px;height:16px;border-radius:50%;background:#2a2c31'));
+    spindleBox.appendChild(spindle);
+    back.appendChild(spindleBox);
+    // The door, hinged at the top, over the flying disc
+    const door = el('div', 'position:absolute;left:566px;top:614px;width:148px;height:154px;border-radius:74px 74px 20px 20px / 72px 72px 20px 20px;background:#2c2f35;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 2px 0 rgba(255,255,255,0.07);transform-origin:50% 0;transform:perspective(700px) rotateX(105deg);-webkit-mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 29px, #000 30px);mask-image:radial-gradient(circle at 50% 47.4%, transparent 0 29px, #000 30px);backface-visibility:visible');
+    door.appendChild(el('div', 'position:absolute;left:30px;right:30px;bottom:16px;height:1px;background:rgba(255,255,255,0.08)'));
+    door.appendChild(el('div', 'position:absolute;left:41px;top:40px;width:66px;height:66px;box-sizing:border-box;border-radius:50%;border:3px solid rgba(255,255,255,0.1)'));
+    front.appendChild(door);
+    Object.assign(parts, { body: d, led: new Led(led), seated, spindleBox, spin: spindle, door });
+  }
+
+  return { back, front, parts };
+}
