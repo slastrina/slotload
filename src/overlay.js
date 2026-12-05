@@ -162,7 +162,7 @@ class Scene {
     if (p.wellDisc) play(p.wellDisc, [{ opacity: 0 }, { opacity: 0.85 }], { duration: 300 });
     // The flying copy hands over to the drive's own seated copy. Hide it at the clip, since the
     // flight animations hold their last frame (opacity included) on the box itself.
-    if (this.kind === 'usb' || this.kind === 'umd' || this.kind === 'sd') this.clip.style.visibility = 'hidden';
+    if (['usb', 'umd', 'sd', 'floppy', 'zip'].includes(this.kind)) this.clip.style.visibility = 'hidden';
   }
 
   unseat() {

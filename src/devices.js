@@ -52,6 +52,16 @@ export function usbFlight(hub) {
   };
 }
 
+/** The edge of a disk left showing in its drive's slot once it's in: a copy of the disk at its
+ *  seated position, clipped at the slot, carried by the drive (so it leaves with it). */
+function seatedEdge(kind, media, cfg) {
+  const seat = el('div', `position:absolute;left:0;top:0;width:1280px;height:${cfg.clipH}px;overflow:hidden;opacity:0`);
+  const holder = el('div', `position:absolute;left:640px;top:330px;transform:${cfg.seated};filter:drop-shadow(0 4px 4px rgba(0,0,0,0.45))`);
+  holder.appendChild(renderMedia(kind, media.label).el);
+  seat.appendChild(holder);
+  return seat;
+}
+
 /** A cable's USB plug, its metal end down in a hub port at `cx` (clipped by the port). */
 export function plug(cx) {
   const p = el('div', `position:absolute;left:${cx - 17}px;top:654px;width:34px;height:62px`);
@@ -85,14 +95,16 @@ export const FLIGHT = {
       { offset: 0, transform: P(0, 0, 1, 0) },
       { offset: 0.5, transform: P(251, 0, 0.76, 180) },
       { offset: 0.62, transform: P(251, 0, 0.76, 180) },
-      { offset: 1, transform: P(470, -30, 0.76, 180) },
+      { offset: 1, transform: P(424, -30, 0.76, 180) },
     ] },
     out: { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
-      { offset: 0, transform: P(470, -30, 0.76, 180), opacity: 1 },
+      { offset: 0, transform: P(424, -30, 0.76, 180), opacity: 1 },
       { offset: 0.4, transform: P(251, 0, 0.76, 180), opacity: 1 },
       { offset: 0.62, transform: P(215, 0, 0.8, 240), opacity: 1 },
       { offset: 1, transform: P(90, 0, 0.86, 360), opacity: 0 },
     ] },
+    // Fully in, its top edge still shows in the slot, as on a real drive
+    seated: P(424, -30, 0.76, 180),
     // When the shutter starts sliding open, as a fraction of the insert
     shutterAt: 0.55,
     soundAt: 820,
@@ -159,14 +171,15 @@ export const FLIGHT = {
       { offset: 0, transform: P(0, 0, 1, 0) },
       { offset: 0.5, transform: P(250, 0, 0.78, 180) },
       { offset: 0.62, transform: P(250, 0, 0.78, 180) },
-      { offset: 1, transform: P(462, -30, 0.78, 180) },
+      { offset: 1, transform: P(414, -30, 0.78, 180) },
     ] },
     out: { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
-      { offset: 0, transform: P(462, -30, 0.78, 180), opacity: 1 },
+      { offset: 0, transform: P(414, -30, 0.78, 180), opacity: 1 },
       { offset: 0.4, transform: P(250, 0, 0.78, 180), opacity: 1 },
       { offset: 0.62, transform: P(214, 0, 0.82, 220), opacity: 1 },
       { offset: 1, transform: P(90, 0, 0.88, 360), opacity: 0 },
     ] },
+    seated: P(414, -30, 0.78, 180),
     shutterAt: 0.55,
     soundAt: 840,
   },
@@ -223,7 +236,9 @@ export function buildDevice(kind, media, hub = null) {
     const button = el('div', 'position:absolute;right:28px;top:76px;width:54px;height:18px;border-radius:5px;background:#3b3e45;box-shadow:inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 0 #1b1c20');
     d.appendChild(button);
     back.appendChild(d);
-    Object.assign(parts, { body: d, led: new Led(led), button });
+    const seat = seatedEdge('floppy', media, FLIGHT.floppy);
+    back.appendChild(seat);
+    Object.assign(parts, { body: d, led: new Led(led), button, seat });
   }
 
   if (kind === 'cd') {
@@ -261,7 +276,9 @@ export function buildDevice(kind, media, hub = null) {
     const button = el('div', 'position:absolute;right:30px;top:74px;width:44px;height:16px;border-radius:8px;background:#1c2740;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08), 0 2px 0 #141c2e');
     d.appendChild(button);
     back.appendChild(d);
-    Object.assign(parts, { body: d, led: new Led(led, { on: '#7dffb0', off: '#1b2a24', glow: 'rgba(125,255,176,0.9)', size: 10 }), button });
+    const seat = seatedEdge('zip', media, FLIGHT.zip);
+    back.appendChild(seat);
+    Object.assign(parts, { body: d, led: new Led(led, { on: '#7dffb0', off: '#1b2a24', glow: 'rgba(125,255,176,0.9)', size: 10 }), button, seat });
   }
 
   if (kind === 'sd') {
