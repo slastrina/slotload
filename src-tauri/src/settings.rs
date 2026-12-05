@@ -27,6 +27,17 @@ pub struct Settings {
     pub update_last_check: u64,
     /// Public keys (base64) whose label signatures count as trusted, besides your own
     pub trusted_keys: Vec<TrustedKey>,
+    /// Drives whose animations are hidden ("Don't show for this drive"); still listed in the tray
+    pub hidden_devices: Vec<HiddenDevice>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct HiddenDevice {
+    pub id: String,
+    /// What it was called and what it is, for Settings' list
+    pub name: String,
+    pub kind_label: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -60,6 +71,7 @@ impl Default for Settings {
             update_url: String::new(),
             update_last_check: 0,
             trusted_keys: vec![],
+            hidden_devices: vec![],
         }
     }
 }

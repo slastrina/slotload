@@ -205,7 +205,7 @@ mod tests {
         let vol_dir = tmp("v");
         fs::create_dir_all(vol_dir.join("ROM")).unwrap();
         fs::write(vol_dir.join("ROM/GAME.BIN"), b"x").unwrap();
-        let v = Volume { mount: vol_dir.clone(), name: "CART_01".into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new() };
+        let v = Volume { mount: vol_dir.clone(), name: "CART_01".into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new() };
         assert_eq!(matching(&packs, &v, &vol_dir).map(|p| p.id.as_str()), Some("cart"), "case-insensitive file match");
         let other = Volume { name: "OTHER".into(), ..v.clone() };
         assert!(matching(&packs, &other, &vol_dir).is_none());

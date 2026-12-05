@@ -27,6 +27,20 @@ pub struct Volume {
     pub media_name: String,
     /// "USB", "SATA", "Disk Image", ... where reported (macOS)
     pub protocol: String,
+    /// The filesystem's own ID where reported (macOS: VolumeUUID, which FAT and exFAT get from
+    /// their serial number), so a drive is recognised again when it comes back
+    pub uuid: String,
+}
+
+impl Volume {
+    /// Who this drive is across visits: its volume ID where known, else its name and size.
+    pub fn device_id(&self) -> String {
+        if self.uuid.is_empty() {
+            format!("{}:{}", self.name, self.total)
+        } else {
+            self.uuid.clone()
+        }
+    }
 }
 
 impl Volume {
@@ -81,7 +95,7 @@ pub fn read(disks: &mut Disks) -> BTreeMap<PathBuf, Volume> {
         };
         out.insert(
             mount.clone(),
-            Volume { mount, name, fs, total: d.total_space(), free: d.available_space(), media_name: String::new(), protocol: String::new() },
+            Volume { mount, name, fs, total: d.total_space(), free: d.available_space(), media_name: String::new(), protocol: String::new(), uuid: String::new() },
         );
     }
     out
@@ -116,6 +130,7 @@ pub fn describe(v: &mut Volume) -> bool {
         let plist = String::from_utf8_lossy(&out.stdout);
         v.protocol = plist_string(&plist, "BusProtocol").or_else(|| plist_string(&plist, "Protocol")).unwrap_or_default();
         v.media_name = plist_string(&plist, "MediaName").unwrap_or_default();
+        v.uuid = plist_string(&plist, "VolumeUUID").unwrap_or_default();
         if let Some(name) = plist_string(&plist, "VolumeName").filter(|n| !n.is_empty()) {
             v.name = name;
         }
@@ -206,7 +221,7 @@ mod tests {
     use super::*;
 
     fn vol(m: &str) -> Volume {
-        Volume { mount: m.into(), name: m.into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new() }
+        Volume { mount: m.into(), name: m.into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new() }
     }
 
     #[test]

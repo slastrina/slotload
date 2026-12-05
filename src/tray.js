@@ -42,7 +42,8 @@ function thumb(m, size = 28) {
 }
 
 function kindLine(m) {
-  const what = m.app ? `${m.app}${m.run ? '' : ''}` : m.caption;
+  if ((S.settings.hiddenDevices || []).some((d) => d.id === m.deviceId)) return `${m.kindLabel} · animations hidden`;
+  const what = m.app || m.caption;
   return `${m.kindLabel}${what ? ` · ${what}` : ''}`;
 }
 

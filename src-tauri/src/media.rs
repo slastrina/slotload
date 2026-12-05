@@ -55,6 +55,8 @@ pub struct Media {
     pub has_manifest: bool,
     /// Filesystem ("msdos", "exfat", ...)
     pub fs: String,
+    /// Who this drive is across visits (see Volume::device_id), for "Don't show for this drive"
+    pub device_id: String,
     /// The volume as the system reported it, to read it again after Label Studio writes
     #[serde(skip)]
     pub volume: Option<Volume>,
@@ -92,6 +94,7 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
         signer_key: None,
         has_manifest: false,
         fs: v.fs.clone(),
+        device_id: v.device_id(),
         volume: Some(v.clone()),
         insert_sound: true,
         caption: String::new(),
@@ -487,7 +490,7 @@ mod tests {
     }
 
     fn vol(mount: &Path, fs_: &str, total: u64) -> Volume {
-        Volume { mount: mount.into(), name: "TEST".into(), fs: fs_.into(), total, free: 0, media_name: String::new(), protocol: String::new() }
+        Volume { mount: mount.into(), name: "TEST".into(), fs: fs_.into(), total, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new() }
     }
 
     #[test]

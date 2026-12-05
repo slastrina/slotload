@@ -158,6 +158,11 @@ fn play(app: &AppHandle, event: &str, payload: serde_json::Value) {
     if !animate {
         return;
     }
+    // "Don't show for this drive"
+    let id = payload.pointer("/media/deviceId").and_then(|v| v.as_str()).unwrap_or("");
+    if !id.is_empty() && st.settings.lock().unwrap().hidden_devices.iter().any(|d| d.id == id) {
+        return;
+    }
     let ask = st.settings.lock().unwrap().ask_before_launch;
     let mut p = payload;
     p["sound"] = json!(sound);
@@ -572,6 +577,18 @@ fn reload_packs_cmd(app: AppHandle) -> Vec<String> {
     errors
 }
 
+/// "Don't show for this drive" on a card: its animations stop until Settings shows it again.
+#[tauri::command]
+fn hide_device(app: AppHandle, id: String, name: String, kind_label: String) {
+    if id.is_empty() {
+        return;
+    }
+    with_settings(&app, |s| {
+        s.hidden_devices.retain(|d| d.id != id);
+        s.hidden_devices.push(settings::HiddenDevice { id, name, kind_label });
+    });
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
@@ -792,6 +809,7 @@ pub fn run() {
             replay,
             open_packs_folder,
             reload_packs_cmd,
+            hide_device,
             quit,
             label_read,
             label_write,

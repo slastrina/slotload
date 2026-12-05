@@ -22,7 +22,11 @@ body { font-family: Inter, system-ui, sans-serif; color: #e8e9ec; -webkit-font-s
 .titlebar .lights span { width: 11px; height: 11px; border-radius: 50%; background: #3a3d45; }
 .titlebar .lights button { width: 11px; height: 11px; padding: 0; border: 0; border-radius: 50%; background: #ff5f57; cursor: pointer; }
 .titlebar .title { flex: 1; text-align: center; font-size: 12.5px; font-weight: 600; color: #c9cdd4; }
-.footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 14px; background: #121317; border-top: 1px solid rgba(255,255,255,0.06); }
+.footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 12px 14px; background: #121317; border-top: 1px solid rgba(255,255,255,0.06); }
+.footer-left { margin-right: auto; display: flex; gap: 4px; }
+.x { width: 26px; height: 26px; padding: 0; margin-left: 8px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: #a3a8b1; cursor: pointer; flex-shrink: 0; }
+.x:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.hide-dev { font-size: 12px; font-weight: 500; color: #a3a8b1; padding: 0 10px; }
 button { font-family: inherit; }
 .btn { min-height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: #e8e9ec; font-size: 13px; font-weight: 600; cursor: pointer; }
 .btn:hover { background: rgba(255,255,255,0.06); }

@@ -95,6 +95,9 @@ const VIEWS = {
       <div class="pack"><span class="dot" style="background:${esc(p.accent)}"></span>
         <div class="txt"><b>${esc(p.name)}</b><span>${esc(p.caption || (p.base ? `Plays in the ${p.base} drive` : 'Its own drive and animation'))}</span></div>
         <span class="chip">${esc(p.base || 'custom')}</span><span class="chip">${esc(p.source)}</span></div>`).join('') || '<p class="muted">No packs loaded.</p>'}</div>
+    <h2 class="eyebrow">Drives you've hidden</h2>
+    <div class="panel packs">${(S.settings.hiddenDevices || []).map((d, i) => `
+      <div class="pack"><div class="txt"><b>${esc(d.name)}</b><span>${esc(d.kindLabel)} · no animations, still in the menu</span></div><button class="btn small" data-unhide="${i}">Show again</button></div>`).join('') || '<p class="muted" style="margin:12px 0">None. "Don\'t show for this drive" on a drive\'s card hides its animations.</p>'}</div>
     <div class="actions">
       <button class="btn" data-do="packs-folder">Open my packs folder</button>
       <button class="btn" data-do="packs-reload">Reload packs</button>
@@ -251,6 +254,8 @@ main.addEventListener('click', (e) => {
   if (d && DO[d.dataset.do]) return DO[d.dataset.do]();
   const l = t.closest('[data-link]');
   if (l) return invoke('open_link', { which: l.dataset.link });
+  const h = t.closest('[data-unhide]');
+  if (h) return set({ hiddenDevices: S.settings.hiddenDevices.filter((_, i) => i !== Number(h.dataset.unhide)) });
   const u = t.closest('[data-untrust]');
   if (u) return set({ trustedKeys: S.settings.trustedKeys.filter((_, i) => i !== Number(u.dataset.untrust)) });
 });

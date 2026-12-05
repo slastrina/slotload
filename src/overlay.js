@@ -322,8 +322,15 @@ function showCard(card, { timeout = 0 } = {}) {
   return { done, close, resolve };
 }
 
+const CLOSE_X = '<button class="x" data-act="close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+
 function titlebar(title, badge = '') {
-  return `<div class="titlebar"><div class="lights"><button data-act="close" aria-label="Close"></button><span></span><span></span></div><span class="title">${esc(title)}</span>${badge || '<span style="width:49px"></span>'}</div>`;
+  return `<div class="titlebar"><div class="lights"><button data-act="close" aria-label="Close"></button><span></span><span></span></div><span class="title">${esc(title)}</span>${badge}${CLOSE_X}</div>`;
+}
+
+/** "Don't show for this drive": only for a real drive Slotload can recognise again. */
+function hideButton(media) {
+  return media.deviceId && media.mount && !media.demo ? '<button class="btn ghost hide-dev" data-act="hide" title="Its animations stop; it still shows in the menu. Settings can bring it back.">Don\'t show for this drive</button>' : '';
 }
 
 function mediaThumb(media, size, scale) {
@@ -339,6 +346,7 @@ const DLG = { floppy: 0.2, cd: 0.17, dvd: 0.17, bd: 0.17, usb: 0.19, umd: 0.25, 
 function askCard(media) {
   const c = el('div', 'left:420px;top:140px;width:440px;box-sizing:border-box;padding:22px;display:flex;flex-direction:column;gap:16px');
   c.className = 'card';
+  c.insertAdjacentHTML('beforeend', `<div style="position:absolute;right:12px;top:12px">${CLOSE_X}</div>`);
   c.setAttribute('role', 'dialog');
   c.setAttribute('aria-label', `Run ${media.app}?`);
   const head = el('div', 'display:flex;align-items:center;gap:14px');
@@ -361,7 +369,9 @@ function askCard(media) {
     : sig === 'invalid' ? line('#ff8a80', WARN, 'This label was changed after it was signed. Don\'t run it unless you know why.')
     : sig === 'unknown' ? line('#ffb547', WARN, 'Signed by a key you don\'t trust. Only run it if you trust this media.')
     : line('#ffb547', WARN, 'Unsigned label. Only run it if you trust this media.'));
-  c.appendChild(el('div', 'display:flex;justify-content:flex-end;gap:10px', '<button class="btn" data-act="files">Just open files</button><button class="btn primary" data-act="run">Run</button>'));
+  c.appendChild(el('div', 'display:flex;justify-content:flex-end;gap:10px', '<button class="btn ghost" data-act="close">Do nothing</button><button class="btn" data-act="files">Just open files</button><button class="btn primary" data-act="run">Run</button>'));
+  const hide = hideButton(media);
+  if (hide) c.appendChild(el('div', 'display:flex;justify-content:flex-start;margin-top:-6px', hide));
   return c;
 }
 
@@ -374,7 +384,7 @@ function sizeText(n) {
 }
 
 function filesCard(media) {
-  const c = el('div', 'left:380px;top:130px;width:520px');
+  const c = el('div', 'left:310px;top:130px;width:660px');
   c.className = 'card win';
   const files = media.files || [];
   const note = media.run
@@ -390,13 +400,13 @@ function filesCard(media) {
         <span>${esc(note)}</span></div>
       <div role="list" style="display:flex;flex-direction:column">${rows || '<span class="muted" style="font-size:13px;padding:6px">Empty</span>'}</div>
     </div>
-    <div class="footer">${media.mount && !media.hasManifest && !media.demo ? '<button class="btn ghost" data-act="label" style="margin-right:auto">Make a label…</button>' : ''}<button class="btn ghost" data-act="open">Open in ${navigator.platform.startsWith('Mac') ? 'Finder' : 'file manager'}</button><button class="btn solid" data-act="eject">Eject ${esc(media.vol)}</button></div>`;
+    <div class="footer"><div class="footer-left">${hideButton(media)}${media.mount && !media.hasManifest && !media.demo ? '<button class="btn ghost" data-act="label">Make a label…</button>' : ''}</div><button class="btn ghost" data-act="close">Do nothing</button><button class="btn ghost" data-act="open">Open in ${navigator.platform.startsWith('Mac') ? 'Finder' : 'file manager'}</button><button class="btn solid" data-act="eject">Eject ${esc(media.vol)}</button></div>`;
   return c;
 }
 
 function umdCard(media) {
   const u = media.umd || {};
-  const c = el('div', 'left:340px;top:92px;width:600px');
+  const c = el('div', 'left:290px;top:92px;width:700px');
   c.className = 'card win';
   const field = (k, v, mono) => `<div style="display:flex;flex-direction:column;gap:4px"><span class="muted" style="font-size:11.5px">${k}</span><span style="font-size:13px;font-weight:500${mono ? ";font-family:'JetBrains Mono',monospace" : ''}">${esc(v || '—')}</span></div>`;
   const icon = u.iconUrl
@@ -418,7 +428,7 @@ function umdCard(media) {
       <div style="display:flex;flex-wrap:wrap;gap:6px">${(u.files || []).map((f) => `<span class="chip">${esc(f)}</span>`).join('')}</div>
       <span class="mono muted" style="font-size:11.5px">Read-only · ${esc(media.mount || '')} · ${media.emulator ? `${esc(media.emulator)} streams it straight from the disc` : 'open UMD9660.ISO in PPSSPP to play'}</span>
     </div>
-    <div class="footer"><button class="btn ghost" data-act="open">Open volume</button><button class="btn solid" data-act="eject">Eject</button>${media.emulator ? `<button class="btn primary" data-act="emulate">Play in ${esc(media.emulator)}</button>` : ''}</div>`;
+    <div class="footer"><div class="footer-left">${hideButton(media)}</div><button class="btn ghost" data-act="close">Do nothing</button><button class="btn ghost" data-act="open">Open volume</button><button class="btn solid" data-act="eject">Eject</button>${media.emulator ? `<button class="btn primary" data-act="emulate">Play in ${esc(media.emulator)}</button>` : ''}</div>`;
   return c;
 }
 
@@ -465,6 +475,7 @@ async function after(s, opts) {
     await cardCtl.close();
     cardCtl = null;
     if (action === 'eject-external') return removed(s);
+    if (action === 'hide') { hideDevice(m); return finish(s); }
     if (action === 'run') return launched(s, opts);
     if (action === 'close') return finish(s);
   } else if (m.run) {
@@ -491,10 +502,15 @@ async function after(s, opts) {
   if (action === 'eject') return ejectNow(s, opts);
   if (action === 'eject-external') return removed(s);
   if (action === 'emulate') return emulate(s, opts);
+  if (action === 'hide') hideDevice(m);
   // "Make a label…": Label Studio opens on this drive. Nothing is written until the user
   // presses Write there and confirms.
   if (action === 'label') invoke('open_window', { view: 'studio', query: `mount=${encodeURIComponent(m.mount)}` });
   return finish(s);
+}
+
+function hideDevice(m) {
+  invoke('hide_device', { id: m.deviceId, name: m.vol, kindLabel: m.kindLabel });
 }
 
 /** "Play in PPSSPP": start the emulator on the disc image; the disc stays in. */
