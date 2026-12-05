@@ -7,9 +7,9 @@ holding a `pack.json` and its images and sounds.
 | Where | What |
 |---|---|
 | `packs/` in this repo | Packs bundled with the app (copied into the app's resources) |
-| `<app data>/packs/` | Your own packs. Tray → **Device packs…** opens it. A pack here replaces a bundled one with the same `id`. |
+| `<app data>/packs/` | Your own packs. Settings → Media and packs → **Open my packs folder** opens it. A pack here replaces a bundled one with the same `id`. |
 
-After editing a pack, use Tray → **Reload packs**. There's no need to restart.
+After editing a pack, use **Reload packs** in Settings → Media and packs. There's no need to restart.
 
 There are three ways to build one, from least to most work.
 

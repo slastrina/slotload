@@ -276,6 +276,7 @@ pub mod mac {
     }
 
     /// The raw authorization status (INFocusStatusAuthorizationStatus), without asking.
+    #[allow(dead_code)]
     pub fn authorization() -> Option<isize> {
         objc2::rc::autoreleasepool(|_| center().map(|c| unsafe { msg_send![c, authorizationStatus] }))
     }

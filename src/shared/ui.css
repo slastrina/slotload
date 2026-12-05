@@ -1,0 +1,36 @@
+/* Slotload's windows (Settings, Label Studio): the design's dark palette and controls. */
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; }
+body { background: #121317; color: #e8e9ec; font: 13px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font-family: inherit; }
+a { color: #9fb0ff; } a:hover { color: #c6d0ff; }
+:focus-visible { outline: 2px solid #7b93ff; outline-offset: 2px; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+.grotesk { font-family: 'Space Grotesk', sans-serif; }
+.muted { color: #a3a8b1; }
+.eyebrow { margin: 0; font: 600 11px/1 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: #9aa0aa; text-transform: uppercase; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid #2f333b; background: transparent; color: #e8e9ec; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover { background: #1d1f24; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { border: 0; background: #7b93ff; color: #0d0f14; font-weight: 700; }
+.btn.primary:hover { background: #91a5ff; }
+.btn.danger { border-color: #3a2a2c; color: #ffb4ab; }
+.btn.small { min-height: 30px; padding: 0 10px; font-size: 12px; }
+.field { box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid #2f333b; background: #1d1f24; color: #e8e9ec; font-size: 13px; }
+textarea.field { padding: 10px 12px; resize: vertical; min-height: 60px; }
+.field.mono { font: 500 12.5px 'JetBrains Mono', monospace; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #1d1f24; border: 1px solid #2a2d34; }
+.seg button { flex: 1; min-height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #a3a8b1; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: #2f333b; color: #fff; }
+.sw { position: relative; width: 34px; height: 20px; border-radius: 10px; background: #4a4e57; border: 0; padding: 0; cursor: pointer; transition: background .15s; flex-shrink: 0; }
+.sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw[aria-checked="true"] { background: #7b93ff; }
+.sw[aria-checked="true"]::after { transform: translateX(14px); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; border-bottom: 1px solid #1f2228; }
+.row:last-child { border-bottom: 0; }
+.row .lbl { display: flex; flex-direction: column; gap: 2px; }
+.row .lbl b { font-weight: 600; font-size: 13.5px; }
+.row .lbl span { font-size: 12.5px; color: #a3a8b1; }
+.panel { padding: 4px 18px; border-radius: 14px; background: #17191d; border: 1px solid #23262d; }
+.chip { padding: 3px 8px; border-radius: 6px; background: #22252b; font: 500 11px/1.4 'JetBrains Mono', monospace; color: #b4b9c2; }
+.note { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #1a1d23; border: 1px solid #23262d; font-size: 12.5px; color: #c9cdd4; }

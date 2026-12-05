@@ -334,7 +334,7 @@ function mediaThumb(media, size, scale) {
   return box;
 }
 
-const DLG = { floppy: 0.2, cd: 0.17, usb: 0.19, umd: 0.25 };
+const DLG = { floppy: 0.2, cd: 0.17, dvd: 0.17, bd: 0.17, usb: 0.19, umd: 0.25, zip: 0.2, sd: 0.3 };
 
 function askCard(media) {
   const c = el('div', 'left:420px;top:140px;width:440px;box-sizing:border-box;padding:22px;display:flex;flex-direction:column;gap:16px');
@@ -350,9 +350,17 @@ function askCard(media) {
   code.className = 'cmd';
   code.textContent = `$ ${media.run}`;
   c.appendChild(code);
-  c.appendChild(media.signed
-    ? el('div', 'display:flex;align-items:center;gap:8px;font-size:12px;color:#9fd8b4', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Label carries a signature (not verified yet)</span>')
-    : el('div', 'display:flex;align-items:center;gap:8px;font-size:12px;color:#ffb547', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg><span>Unsigned label. Only run it if you trust this media.</span>'));
+  // What the signature says (see signing.rs): signed by you or a key you trust, signed by a
+  // stranger, changed after signing, or not signed at all.
+  const SHIELD = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
+  const WARN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>';
+  const sig = media.signature || (media.signed ? 'trusted' : 'none');
+  const line = (color, icon, text) => el('div', `display:flex;align-items:center;gap:8px;font-size:12px;color:${color}`, `${icon}<span>${esc(text)}</span>`);
+  c.appendChild(
+    sig === 'trusted' ? line('#9fd8b4', SHIELD, media.signer === 'you' || !media.signer ? 'Signed with your Slotload key' : `Signed by ${media.signer}`)
+    : sig === 'invalid' ? line('#ff8a80', WARN, 'This label was changed after it was signed. Don\'t run it unless you know why.')
+    : sig === 'unknown' ? line('#ffb547', WARN, 'Signed by a key you don\'t trust. Only run it if you trust this media.')
+    : line('#ffb547', WARN, 'Unsigned label. Only run it if you trust this media.'));
   c.appendChild(el('div', 'display:flex;justify-content:flex-end;gap:10px', '<button class="btn" data-act="files">Just open files</button><button class="btn primary" data-act="run">Run</button>'));
   return c;
 }
@@ -382,7 +390,7 @@ function filesCard(media) {
         <span>${esc(note)}</span></div>
       <div role="list" style="display:flex;flex-direction:column">${rows || '<span class="muted" style="font-size:13px;padding:6px">Empty</span>'}</div>
     </div>
-    <div class="footer"><button class="btn ghost" data-act="open">Open in ${navigator.platform.startsWith('Mac') ? 'Finder' : 'file manager'}</button><button class="btn solid" data-act="eject">Eject ${esc(media.vol)}</button></div>`;
+    <div class="footer">${media.mount && !media.hasManifest && !media.demo ? '<button class="btn ghost" data-act="label" style="margin-right:auto">Make a label…</button>' : ''}<button class="btn ghost" data-act="open">Open in ${navigator.platform.startsWith('Mac') ? 'Finder' : 'file manager'}</button><button class="btn solid" data-act="eject">Eject ${esc(media.vol)}</button></div>`;
   return c;
 }
 
@@ -483,6 +491,9 @@ async function after(s, opts) {
   if (action === 'eject') return ejectNow(s, opts);
   if (action === 'eject-external') return removed(s);
   if (action === 'emulate') return emulate(s, opts);
+  // "Make a label…": Label Studio opens on this drive. Nothing is written until the user
+  // presses Write there and confirms.
+  if (action === 'label') invoke('open_window', { view: 'studio', query: `mount=${encodeURIComponent(m.mount)}` });
   return finish(s);
 }
 
@@ -666,6 +677,8 @@ if (tauri) {
   tauri.event.listen('slot://eject', (e) => onEject(e.payload));
   tauri.event.listen('slot://demo', (e) => {
     if (e.payload.id === 'hub') return hubDemo(e.payload);
+    // Label Studio's "Try the insert": the label being designed, as demo media
+    if (e.payload.media) return onInsert({ media: { files: [], mount: '', insertSound: true, demo: true, ...e.payload.media }, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
     const m = SAMPLES[e.payload.id];
     if (m) onInsert({ media: { files: [], mount: '', insertSound: true, ...m }, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
   });

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Slotload",
   "version": "0.1.0",
-  "identifier": "com.iokig.slotload",
+  "identifier": "io.github.slastrina.slotload",
   "build": {
     "frontendDist": "../src"
   },
@@ -12,7 +12,9 @@
     "windows": [],
     "security": {
       "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; script-src 'self'; frame-src 'self' blob:",
-      "dangerousDisableAssetCspModification": ["style-src"]
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
     }
   },
   "bundle": {
@@ -22,7 +24,9 @@
     "shortDescription": "Insert media, watch it load",
     "longDescription": "Slotload sits in the tray and animates the drives you plug in: floppies, CDs, USB drives and PSP UMDs slide into a drive on screen, with labels and launch commands read from the media.",
     "copyright": "MIT License",
-    "resources": { "../packs": "packs" },
+    "resources": {
+      "../packs": "packs"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -30,7 +34,26 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "macOS": { "minimumSystemVersion": "11.0", "signingIdentity": null },
-    "windows": { "nsis": { "installMode": "currentUser" } }
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": null
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ2OUUwREEyN0ZDNzNDRUMKUldUc1BNZC9vZzJlUnNmeXFjRGpNNGR5OStieC8ybFBxb0ZuS3JmWjhMRWR5bXZEVTRJbFl5M2EK",
+      "endpoints": [
+        "https://github.com/slastrina/slotload/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

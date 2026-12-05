@@ -19,6 +19,21 @@ pub struct Settings {
     pub paused: bool,
     /// Recently inserted media, newest first
     pub recent: Vec<Recent>,
+    /// Check GitHub for a newer release once a day
+    pub update_check: bool,
+    /// What the last check found (version without "v", its page) and when (ms since epoch)
+    pub update_latest: String,
+    pub update_url: String,
+    pub update_last_check: u64,
+    /// Public keys (base64) whose label signatures count as trusted, besides your own
+    pub trusted_keys: Vec<TrustedKey>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TrustedKey {
+    pub name: String,
+    pub key: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -33,7 +48,19 @@ pub struct Recent {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { sound: true, ask_before_launch: true, quiet_mode: "hold".into(), calls_count: true, paused: false, recent: vec![] }
+        Settings {
+            sound: true,
+            ask_before_launch: true,
+            quiet_mode: "hold".into(),
+            calls_count: true,
+            paused: false,
+            recent: vec![],
+            update_check: true,
+            update_latest: String::new(),
+            update_url: String::new(),
+            update_last_check: 0,
+            trusted_keys: vec![],
+        }
     }
 }
 

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label Studio</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="shared/ui.css">
+<style>
+/* The design's Label Studio: tools on the left, the label in the middle, the inspector and the
+   SLOTLOAD.JSON it writes on the right. */
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid #23262d; background: #16181c; }
+.title { display: flex; align-items: center; gap: 10px; }
+.title b { font: 700 18px 'Space Grotesk', sans-serif; }
+#kinds { margin: 0 auto; }
+#kinds button { flex: none; padding: 0 14px; }
+.hright { display: flex; align-items: center; gap: 10px; }
+#target { width: auto; min-width: 190px; }
+.body { flex: 1; display: flex; min-height: 0; }
+aside { box-sizing: border-box; padding: 18px; overflow-y: auto; background: #15161a; display: flex; flex-direction: column; gap: 14px; }
+aside.left { width: 260px; flex-shrink: 0; border-right: 1px solid #23262d; }
+aside.right { width: 340px; flex-shrink: 0; border-left: 1px solid #23262d; gap: 22px; }
+.tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tool { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2a2d34; background: #1d1f24; color: #e8e9ec; font-size: 13px; font-weight: 600; cursor: pointer; overflow: hidden; }
+.tool:hover { background: #2a2d34; }
+.tool input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.arts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.arts .tool { height: 56px; }
+.arts .tool span { display: block; width: 28px; }
+h3 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #b4b9c2; }
+.layers { display: flex; flex-direction: column; gap: 4px; }
+.layer { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; border: 1px solid transparent; }
+.layer.on { background: #232730; border-color: #3d4660; }
+.layer .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 8px; border: 0; background: transparent; color: #e8e9ec; text-align: left; cursor: pointer; }
+.layer .badge { flex-shrink: 0; width: 30px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #262930; font: 600 10px/1 'JetBrains Mono', monospace; color: #b4b9c2; }
+.layer .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.layer .ic { width: 30px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: #b4b9c2; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.layer .ic:hover { background: #2a2d34; }
+.canvas { flex: 1; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px 24px; overflow: auto; background-color: #0e0f12; background-image: radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1px); background-size: 22px 22px; }
+#stage { position: relative; filter: drop-shadow(0 30px 40px rgba(0,0,0,0.55)); }
+#stage > div { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; padding: 14px 18px; border-radius: 14px; background: #17191d; border: 1px solid #23262d; }
+.swatches .grp { display: flex; flex-direction: column; gap: 8px; }
+.swatches .grp > span { font-size: 12px; font-weight: 600; color: #b4b9c2; }
+.dots { display: flex; flex-wrap: wrap; gap: 8px; }
+.dots button { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2); }
+.dots.sq button { border-radius: 6px; }
+.dots button[aria-pressed="true"] { box-shadow: 0 0 0 2px #15161a, 0 0 0 4px #7b93ff; }
+label.chk { display: flex; align-items: center; justify-content: space-between; min-height: 34px; font-size: 13px; cursor: pointer; }
+label.chk input { width: 18px; height: 18px; margin: 0; accent-color: #7b93ff; }
+.lbl { font-size: 12px; font-weight: 600; color: #b4b9c2; display: flex; justify-content: space-between; }
+.lbl span { font-family: 'JetBrains Mono', monospace; font-weight: 500; color: #a3a8b1; }
+input[type=range] { width: 100%; accent-color: #7b93ff; }
+section { display: flex; flex-direction: column; gap: 10px; }
+section + section { padding-top: 18px; border-top: 1px solid #23262d; }
+.plat { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 6px 10px; }
+.plat label { font-size: 12px; color: #a3a8b1; }
+pre.json { margin: 0; padding: 12px 14px; border-radius: 10px; background: #0e0f12; border: 1px solid #23262d; font: 500 11.5px/1.55 'JetBrains Mono', monospace; color: #c9cdd4; white-space: pre-wrap; word-break: break-all; max-height: 320px; overflow: auto; }
+.sel-outline { outline: 1.5px dashed #7b93ff; outline-offset: 2px; }
+[data-item] { cursor: grab; }
+[data-item]:active { cursor: grabbing; }
+dialog { border: 1px solid #2f333b; border-radius: 16px; background: #1f2127; color: #e8e9ec; padding: 22px; width: 420px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); }
+dialog::backdrop { background: rgba(6,7,9,0.6); }
+dialog h2 { margin: 0 0 8px; font: 700 19px 'Space Grotesk', sans-serif; }
+dialog p { margin: 0 0 12px; color: #c9cdd4; font-size: 13px; }
+dialog .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px; background: #22252b; border: 1px solid #2f333b; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7b93ff" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v5h7V3"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg>
+    <b>Label Studio</b><span class="chip" id="filename"></span>
+  </div>
+  <div class="seg" id="kinds" role="group" aria-label="Media type"></div>
+  <div class="hright">
+    <button class="btn" id="try">Try the insert</button>
+    <select class="field" id="target" aria-label="Drive to write to"></select>
+    <button class="btn primary" id="write">Write to drive</button>
+  </div>
+</header>
+<div class="body">
+  <aside class="left" aria-label="Add to label">
+    <p class="eyebrow">Add to label</p>
+    <div class="tools">
+      <button class="tool" id="add-text"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Text</button>
+      <label class="tool"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Image<input type="file" id="add-image" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"></label>
+    </div>
+    <h3>Artwork</h3>
+    <div class="arts" id="arts"></div>
+    <p class="eyebrow" style="margin-top:10px">Layers</p>
+    <div class="layers" id="layers"></div>
+  </aside>
+  <div class="canvas" id="canvas">
+    <div id="stage"></div>
+    <p class="muted" style="margin:0;font-size:12.5px">Drag anything on the label to move it. Click empty space to deselect.</p>
+    <div class="swatches" id="swatches"></div>
+  </div>
+  <aside class="right" aria-label="Inspector">
+    <section id="inspector"></section>
+    <section id="autorun"></section>
+    <section>
+      <div style="display:flex;align-items:center;justify-content:space-between"><p class="eyebrow">SLOTLOAD.JSON</p><span class="muted" style="font-size:11.5px">written to the drive's root</span></div>
+      <pre class="json" id="json"></pre>
+    </section>
+  </aside>
+</div>
+<dialog id="confirm"></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

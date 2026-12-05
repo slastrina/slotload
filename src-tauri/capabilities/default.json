@@ -2,6 +2,17 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Slotload's own windows",
-  "windows": ["overlay", "tray"],
-  "permissions": ["core:default", "core:event:default"]
+  "windows": [
+    "overlay",
+    "tray",
+    "settings",
+    "studio"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-hide",
+    "core:window:allow-close",
+    "core:window:allow-set-title"
+  ]
 }

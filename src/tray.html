@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slotload</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* The design's tray menu (Tray page): one menu on every platform; only the chrome follows it. */
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body { padding: 14px; font-family: Inter, system-ui, sans-serif; color: #e8e9ec; -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+#menu { box-sizing: border-box; width: 300px; padding: 6px; border-radius: 12px; background: rgba(38,40,46,0.97); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 18px 44px rgba(0,0,0,0.5); font-size: 13px; }
+.win #menu { border-radius: 8px; background: rgba(40,42,48,0.98); }
+.linux #menu { border-radius: 14px; background: rgba(42,42,46,0.98); }
+.head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.head b { font-weight: 600; }
+.status { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #9fd8b4; }
+.status i { width: 6px; height: 6px; border-radius: 50%; background: #7dffb0; }
+.status.quiet { color: #ffd59a; } .status.quiet i { background: #ffb547; }
+.status.paused { color: #a3a8b1; } .status.paused i { background: #6b7079; }
+.sec { padding: 10px 10px 4px; font: 600 10px/1 'JetBrains Mono', monospace; letter-spacing: 0.14em; color: #9aa0aa; }
+.sec.first { padding-top: 6px; }
+.drive { display: flex; align-items: center; gap: 10px; margin: 2px 4px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.06); }
+.drive .txt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.drive .txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drive .txt span { font-size: 11.5px; color: #a3a8b1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumb { width: 28px; height: 28px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+.thumb > div { flex-shrink: 0; }
+.eject { min-height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.16); background: transparent; color: #e8e9ec; font: 600 12px Inter, sans-serif; cursor: pointer; }
+.eject:hover { background: rgba(255,255,255,0.08); }
+.empty { padding: 4px 10px 6px; font-size: 12px; color: #a3a8b1; }
+.item { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 6px; background: transparent; color: #e8e9ec; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; }
+.item:hover, .item:focus-visible { background: rgba(123,147,255,0.18); outline: none; }
+.item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .key, .item .meta { color: #a3a8b1; font-size: 12px; }
+.item .meta { font-size: 11.5px; }
+.item.update { color: #9fb0ff; font-weight: 600; }
+.recent { cursor: default; }
+.recent:hover { background: transparent; }
+.sep { height: 1px; margin: 4px 6px; background: rgba(255,255,255,0.08); }
+.toggle { display: flex; align-items: center; justify-content: space-between; min-height: 30px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
+.toggle:hover { background: rgba(255,255,255,0.05); }
+.sw { position: relative; width: 30px; height: 18px; border-radius: 9px; background: #4a4e57; transition: background .15s; flex-shrink: 0; }
+.sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw.on { background: #7b93ff; }
+.sw.on::after { transform: translateX(12px); }
+.kofi { color: #ffb4c8; }
+</style>
+</head>
+<body>
+<div id="menu" role="menu" aria-label="Slotload"></div>
+<script type="module" src="tray.js"></script>
+</body>
+</html>

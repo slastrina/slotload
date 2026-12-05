@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slotload Settings</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="shared/ui.css">
+<style>
+body { display: flex; height: 100vh; overflow: hidden; }
+nav { width: 200px; flex-shrink: 0; box-sizing: border-box; padding: 18px 12px; background: #15161a; border-right: 1px solid #23262d; display: flex; flex-direction: column; gap: 2px; }
+nav .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font: 700 17px 'Space Grotesk', sans-serif; }
+nav button { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #c9cdd4; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
+nav button:hover { background: #1d1f24; }
+nav button[aria-current="page"] { background: #23262e; color: #fff; font-weight: 600; }
+nav .badge { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: #7b93ff; }
+nav .foot { margin-top: auto; padding: 10px; font-size: 11.5px; color: #7c818a; }
+main { flex: 1; overflow-y: auto; box-sizing: border-box; padding: 26px 32px 40px; }
+main h1 { margin: 0 0 4px; font: 700 24px 'Space Grotesk', sans-serif; }
+main .lede { margin: 0 0 20px; color: #a3a8b1; font-size: 13.5px; max-width: 560px; }
+main h2 { margin: 26px 0 10px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.demo { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; border-radius: 14px; background: #17191d; border: 1px solid #23262d; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.demo:hover { border-color: #3d4660; background: #1a1d23; }
+.demo .art { height: 110px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background-color: #0e0f12; background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px); background-size: 16px 16px; }
+.demo .art > div { flex-shrink: 0; }
+.demo b { font-size: 13.5px; }
+.demo span { font-size: 12px; color: #a3a8b1; }
+.demo .play { display: flex; align-items: center; gap: 6px; color: #9fb0ff; font-weight: 600; font-size: 12px; }
+.packs { display: flex; flex-direction: column; }
+.pack { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1f2228; }
+.pack:last-child { border-bottom: 0; }
+.pack .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.pack .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pack .txt b { font-weight: 600; }
+.pack .txt span { font-size: 12px; color: #a3a8b1; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.notes { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.notes article { padding: 12px 14px; border-radius: 10px; background: #17191d; border: 1px solid #23262d; }
+.notes article h3 { margin: 0 0 6px; font-size: 13.5px; }
+.notes article pre { margin: 0; white-space: pre-wrap; font: 12.5px/1.5 Inter, sans-serif; color: #c9cdd4; }
+.progress { height: 6px; border-radius: 3px; background: #23262d; overflow: hidden; margin-top: 10px; }
+.progress i { display: block; height: 100%; width: 0; background: #7b93ff; transition: width .2s; }
+code.cmd { display: inline-block; padding: 6px 10px; border-radius: 8px; background: #0e0f12; border: 1px solid #23262d; font: 500 12.5px 'JetBrains Mono', monospace; }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.kind { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #17191d; border: 1px solid #23262d; }
+.kind .art { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+.kind .art > div { flex-shrink: 0; }
+.kind b { display: block; font-size: 12.5px; }
+.kind span { font-size: 11.5px; color: #a3a8b1; }
+.links { display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+<nav aria-label="Settings sections">
+  <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7b93ff" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v5h7V3"/><rect x="7" y="13" width="10" height="8" rx="1"/></svg>Slotload</div>
+  <div id="nav"></div>
+  <div class="foot" id="version"></div>
+</nav>
+<main id="main" tabindex="-1"></main>
+<script type="module" src="settings.js"></script>
+</body>
+</html>

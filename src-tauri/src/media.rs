@@ -43,6 +43,21 @@ pub struct Media {
     pub ask_before_launch: bool,
     /// Whether the label carries a signature (verification is not implemented yet)
     pub signed: bool,
+    /// "none" | "trusted" (signed by you or a key you trust) | "unknown" (a valid signature by
+    /// a key you don't know) | "invalid" (changed after signing)
+    pub signature: String,
+    /// Who signed it, when trusted ("you", or the name you gave their key)
+    pub signer: String,
+    /// The signing key, when the signature is valid (filled in by the app; not sent)
+    #[serde(skip)]
+    pub signer_key: Option<String>,
+    /// Whether there's a Slotload label on it (so the card can offer to make one)
+    pub has_manifest: bool,
+    /// Filesystem ("msdos", "exfat", ...)
+    pub fs: String,
+    /// The volume as the system reported it, to read it again after Label Studio writes
+    #[serde(skip)]
+    pub volume: Option<Volume>,
     pub insert_sound: bool,
     /// "Label and launch manifest found", ...
     pub caption: String,
@@ -54,7 +69,7 @@ pub struct Media {
     /// An emulator that can play it (PPSSPP for a UMD), when one is installed
     pub emulator: Option<String>,
     /// The built-in drive a `base` pack plays in
-    #[serde(skip)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
 }
 
@@ -72,6 +87,12 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
         run: String::new(),
         ask_before_launch: true,
         signed: false,
+        signature: "none".into(),
+        signer: String::new(),
+        signer_key: None,
+        has_manifest: false,
+        fs: v.fs.clone(),
+        volume: Some(v.clone()),
         insert_sound: true,
         caption: String::new(),
         files: list_root(root, 6),
@@ -230,7 +251,16 @@ fn apply_manifest(m: &mut Media, man: &Value, root: &Path) {
     }
     m.ask_before_launch = man.get("askBeforeLaunch").and_then(Value::as_bool).unwrap_or(true);
     m.insert_sound = man.get("insertSound").and_then(Value::as_bool).unwrap_or(true);
-    m.signed = man.get("signature").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+    m.has_manifest = true;
+    // Whether the key is one we trust is the app's call (it knows your key and trusted list)
+    match crate::signing::check(man) {
+        crate::signing::Check::None => m.signature = "none".into(),
+        crate::signing::Check::Invalid => m.signature = "invalid".into(),
+        crate::signing::Check::Valid(k) => {
+            m.signature = "unknown".into();
+            m.signer_key = Some(k);
+        }
+    }
 
     if let Some(launch) = man.get("launch").filter(|l| l.is_object()) {
         let os = if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" };

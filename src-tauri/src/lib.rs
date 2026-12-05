@@ -7,8 +7,11 @@
 //! - packs.rs: user-installable device packs (custom media, drives and animations)
 //! - focus.rs / calls.rs: Focus, Do Not Disturb, calls and slideshows (from Rattleboard), so
 //!   animations stay out of the way while the user is presenting
+//! - signing.rs: label signatures; updates.rs: update checks and installs from GitHub
 //! - the overlay window (src/overlay.html): a transparent, click-through, always-on-top
 //!   window that plays the animations; it takes clicks only while a dialog is showing
+//! - the tray popover (src/tray.html, the design's tray menu), Settings (src/settings.html)
+//!   and Label Studio (src/studio.html)
 
 mod calls;
 mod emulator;
@@ -16,6 +19,8 @@ mod focus;
 mod media;
 mod packs;
 mod settings;
+mod signing;
+mod updates;
 mod volumes;
 
 use media::Media;
@@ -24,9 +29,16 @@ use settings::{Recent, Settings};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+const SITE: &str = "https://www.iokig.com";
+const KOFI: &str = "https://ko-fi.com/slastrina";
+const REPO_URL: &str = "https://github.com/slastrina/slotload";
+/// The tray popover's width (the design's 300px menu) and the room around it for its shadow
+const TRAY_W: f64 = 300.0;
+const TRAY_PAD: f64 = 14.0;
 
 struct State {
     settings: Mutex<Settings>,
@@ -39,17 +51,26 @@ struct State {
     current: Mutex<BTreeMap<String, Media>>,
     /// USB hub ports in use: mount point -> port (0-based), lowest free port first
     ports: Mutex<BTreeMap<String, usize>>,
+    /// Where the label-signing key lives (the app config folder)
+    config_dir: PathBuf,
+    /// When the tray popover last hid, so the click that blurred it doesn't reopen it
+    tray_hidden_at: Mutex<Option<std::time::Instant>>,
 }
 
-/// The design's sample media, offered under "Try an animation".
-const DEMOS: [(&str, &str); 6] = [
-    ("starfall", "Starfall (floppy, launches a game)"),
-    ("neon", "Neon Drive (CD, game + soundtrack)"),
-    ("workbench", "Workbench (USB, opens dev tools)"),
-    ("lumen", "Lumen Racer (UMD, mounts as USB)"),
-    ("blank", "Untitled disk (floppy, no label)"),
-    ("hub", "USB hub (four sticks in, then out)"),
-];
+/// Changes the settings, saves them and tells every window.
+pub(crate) fn with_settings(app: &AppHandle, f: impl FnOnce(&mut Settings)) {
+    let st = app.state::<State>();
+    {
+        let mut s = st.settings.lock().unwrap();
+        f(&mut s);
+        s.save(&st.settings_path);
+    }
+    refresh_tray(app);
+}
+
+pub(crate) fn read_settings<T>(app: &AppHandle, f: impl FnOnce(&Settings) -> T) -> T {
+    f(&app.state::<State>().settings.lock().unwrap())
+}
 
 fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -153,7 +174,7 @@ fn uses_hub(st: &State, m: &Media) -> bool {
         return true;
     }
     let packs = st.packs.lock().unwrap();
-    m.pack.as_ref().and_then(|id| packs.iter().find(|p| &p.id == id)).and_then(|p| p.manifest.get("base")).and_then(|b| b.as_str()) == Some("usb")
+    m.pack.as_ref().and_then(|id| packs.iter().find(|p| &p.id == id)).and_then(|p| p.base.as_deref()) == Some("usb")
 }
 
 fn take_port(st: &State, m: &Media) {
@@ -181,7 +202,8 @@ fn hub_for(st: &State, mount: &str) -> serde_json::Value {
     json!({ "port": port, "others": others })
 }
 
-/// What a volume is, plus what this computer can do with it (PPSSPP for a UMD).
+/// What a volume is, plus what this computer can do with it (PPSSPP for a UMD) and whether
+/// its label is signed by you or a key you trust.
 fn describe(st: &State, v: &volumes::Volume) -> Media {
     let mut m = {
         let packs = st.packs.lock().unwrap();
@@ -189,6 +211,15 @@ fn describe(st: &State, v: &volumes::Volume) -> Media {
     };
     if m.kind == "umd" && emulator::disc_image(std::path::Path::new(&m.mount)).is_some() {
         m.emulator = emulator::find().map(|e| e.name);
+    }
+    if let Some(k) = m.signer_key.clone() {
+        let own = signing::key(&st.config_dir).ok().map(|k| signing::public_key(&k));
+        let trusted = st.settings.lock().unwrap().trusted_keys.iter().find(|t| t.key == k).map(|t| t.name.clone());
+        if own.as_deref() == Some(k.as_str()) {
+            (m.signature, m.signer, m.signed) = ("trusted".into(), "you".into(), true);
+        } else if let Some(name) = trusted {
+            (m.signature, m.signer, m.signed) = ("trusted".into(), name, true);
+        }
     }
     m
 }
@@ -311,7 +342,17 @@ fn settings_get(app: AppHandle) -> Settings {
     app.state::<State>().settings.lock().unwrap().clone()
 }
 
-// --------------------------------------------------------------------- tray
+// ------------------------------------------------------------- app state
+
+fn platform() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "mac"
+    } else if cfg!(windows) {
+        "win"
+    } else {
+        "linux"
+    }
+}
 
 fn status_line(st: &State) -> String {
     let s = st.settings.lock().unwrap();
@@ -323,119 +364,383 @@ fn status_line(st: &State) -> String {
     } else if f.on && s.quiet_mode != "ignore" {
         format!("Quiet: {}", f.what)
     } else {
-        "Watching for media".into()
+        "Watching".into()
     }
 }
 
+fn update_available(st: &State) -> Option<String> {
+    let s = st.settings.lock().unwrap();
+    (s.update_check && updates::is_newer(&s.update_latest, updates::CURRENT)).then(|| s.update_latest.clone())
+}
+
+/// Everything the tray popover, Settings and Label Studio show, in one object.
+fn state_json(app: &AppHandle) -> serde_json::Value {
+    let st = app.state::<State>();
+    let settings = st.settings.lock().unwrap().clone();
+    let current: Vec<_> = st.current.lock().unwrap().values().cloned().collect();
+    let packs: Vec<_> = st
+        .packs
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|p| json!({ "id": p.id, "name": p.name, "accent": p.accent, "base": p.base, "source": p.source, "caption": p.manifest.get("caption") }))
+        .collect();
+    let own = signing::key(&st.config_dir).ok().map(|k| signing::public_key(&k)).unwrap_or_default();
+    json!({
+        "version": updates::CURRENT,
+        "platform": platform(),
+        "status": status_line(&st),
+        "settings": settings,
+        "current": current,
+        "packs": packs,
+        "packsDir": st.packs_dir,
+        "key": { "public": own, "fingerprint": signing::fingerprint(&own) },
+        "update": { "available": update_available(&st), "how": updates::how(), "homebrew": updates::from_homebrew() },
+    })
+}
+
+#[tauri::command]
+fn app_state(app: AppHandle) -> serde_json::Value {
+    state_json(&app)
+}
+
+/// Settings and the popover change settings with a patch of camelCase fields.
+#[tauri::command]
+fn set_settings(app: AppHandle, patch: serde_json::Value) -> Result<(), String> {
+    let mut err = None;
+    with_settings(&app, |s| {
+        let mut v = serde_json::to_value(&*s).unwrap_or_default();
+        if let (Some(o), Some(p)) = (v.as_object_mut(), patch.as_object()) {
+            for (k, val) in p {
+                // Recent media and update bookkeeping aren't the windows' to change
+                if ["recent", "updateLatest", "updateUrl", "updateLastCheck"].contains(&k.as_str()) {
+                    continue;
+                }
+                o.insert(k.clone(), val.clone());
+            }
+        }
+        match serde_json::from_value::<Settings>(v) {
+            Ok(n) => *s = n,
+            Err(e) => err = Some(e.to_string()),
+        }
+    });
+    err.map_or(Ok(()), Err)
+}
+
+// ----------------------------------------------------------------- windows
+
+fn create_tray_window(app: &AppHandle) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, "tray", WebviewUrl::App("tray.html".into()))
+        .title("Slotload")
+        .inner_size(TRAY_W + TRAY_PAD * 2.0, 460.0)
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible_on_all_workspaces(true)
+        .accept_first_mouse(true)
+        .visible(false)
+        .build()?;
+    Ok(())
+}
+
+/// Opens the popover under the menu-bar icon (macOS) or above the taskbar (Windows).
+fn toggle_tray(app: &AppHandle, rect: tauri::Rect) {
+    let Some(w) = app.get_webview_window("tray") else { return };
+    if w.is_visible().unwrap_or(false) {
+        let _ = w.hide();
+        return;
+    }
+    let st = app.state::<State>();
+    if st.tray_hidden_at.lock().unwrap().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(250)) {
+        return;
+    }
+    let p = rect.position.to_physical::<f64>(1.0);
+    let mon = app.monitor_from_point(p.x, p.y).ok().flatten().or_else(|| app.primary_monitor().ok().flatten());
+    let Some(m) = mon else { return };
+    let (wa, scale) = (*m.work_area(), m.scale_factor());
+    let ipos = rect.position.to_physical::<f64>(scale);
+    let isize = rect.size.to_physical::<f64>(scale);
+    let size = w.outer_size().unwrap_or_default();
+    let pad = TRAY_PAD * scale;
+    let (x0, x1) = (wa.position.x as f64, wa.position.x as f64 + wa.size.width as f64);
+    let x = (ipos.x + isize.width / 2.0 - size.width as f64 / 2.0).clamp(x0 - pad + 8.0 * scale, x1 - size.width as f64 + pad - 8.0 * scale);
+    let mid = wa.position.y as f64 + wa.size.height as f64 / 2.0;
+    let top = ipos.y < mid;
+    let y = if top { wa.position.y as f64 - pad + 4.0 * scale } else { wa.position.y as f64 + wa.size.height as f64 - size.height as f64 + pad - 8.0 * scale };
+    let _ = w.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    let _ = app.emit_to("tray", "slot://tray-anchor", if top { "top" } else { "bottom" });
+    let _ = app.emit_to("tray", "slot://state", state_json(app));
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
+fn hide_tray(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("tray") {
+        let _ = w.hide();
+    }
+}
+
+/// The popover sizes itself to its menu.
+#[tauri::command]
+fn tray_resize(app: AppHandle, height: f64) {
+    if let Some(w) = app.get_webview_window("tray") {
+        let _ = w.set_size(tauri::LogicalSize::new(TRAY_W + TRAY_PAD * 2.0, height + TRAY_PAD * 2.0));
+    }
+}
+
+/// Settings or Label Studio: one window each, made on first use and brought forward after.
+/// `query` goes on the page's URL (Label Studio's `mount=` to edit a drive's label).
+#[tauri::command]
+fn open_window(app: AppHandle, view: String, query: Option<String>) -> Result<(), String> {
+    hide_tray(&app);
+    let (label, page, title, w, h) = match view.as_str() {
+        "studio" => ("studio", "studio.html", "Label Studio", 1320.0, 860.0),
+        _ => ("settings", "settings.html", "Slotload Settings", 860.0, 620.0),
+    };
+    let section = if view.starts_with("settings/") { view.trim_start_matches("settings/").to_string() } else { String::new() };
+    let mut url = page.to_string();
+    let q: Vec<String> = [query.unwrap_or_default(), if section.is_empty() { String::new() } else { format!("section={section}") }].into_iter().filter(|s| !s.is_empty()).collect();
+    if !q.is_empty() {
+        url = format!("{page}?{}", q.join("&"));
+    }
+    if let Some(win) = app.get_webview_window(label) {
+        let _ = app.emit_to(label, "slot://navigate", json!({ "url": url }));
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+        return Ok(());
+    }
+    let win = WebviewWindowBuilder::new(&app, label, WebviewUrl::App(url.into()))
+        .title(title)
+        .inner_size(w, h)
+        .min_inner_size(if label == "studio" { 1100.0 } else { 720.0 }, 520.0)
+        .resizable(true)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let _ = win.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+fn open_link(app: AppHandle, which: String) {
+    use tauri_plugin_opener::OpenerExt;
+    // A fixed set of addresses: the pages can't ask for any other
+    let url = match which.as_str() {
+        "site" => SITE,
+        "kofi" => KOFI,
+        "repo" => REPO_URL,
+        "packs-guide" => "https://github.com/slastrina/slotload/blob/main/docs/PACKS.md",
+        _ => return,
+    };
+    let _ = app.opener().open_url(url, None::<&str>);
+}
+
+/// "Try an animation" (Settings): plays one of the samples, sound on if sounds are on.
+#[tauri::command]
+fn try_demo(app: AppHandle, id: String, media: Option<serde_json::Value>) {
+    let (sound, ask) = read_settings(&app, |s| (s.sound, s.ask_before_launch));
+    show_overlay(&app);
+    let _ = app.emit_to("overlay", "slot://demo", json!({ "id": id, "media": media, "sound": sound, "askBeforeLaunch": ask }));
+}
+
+#[tauri::command]
+fn replay(app: AppHandle, mount: String) {
+    let st = app.state::<State>();
+    let Some(m) = st.current.lock().unwrap().get(&mount).cloned() else { return };
+    let pack = m.pack.as_ref().and_then(|pid| st.packs.lock().unwrap().iter().find(|p| &p.id == pid).map(|p| p.manifest.clone()));
+    let s = st.settings.lock().unwrap().clone();
+    let hub = hub_for(&st, &mount);
+    show_overlay(&app);
+    let _ = app.emit_to("overlay", "slot://insert", json!({ "media": m, "pack": pack, "hub": hub, "sound": s.sound, "askBeforeLaunch": s.ask_before_launch }));
+}
+
+#[tauri::command]
+fn open_packs_folder(app: AppHandle) {
+    let dir = app.state::<State>().packs_dir.clone();
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = open_volume(dir.to_string_lossy().to_string());
+}
+
+#[tauri::command]
+fn reload_packs_cmd(app: AppHandle) -> Vec<String> {
+    let errors = reload_packs(&app);
+    refresh_tray(&app);
+    errors
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+// ------------------------------------------------------------ Label Studio
+
+/// The label on a mounted drive, for Label Studio to edit: its SLOTLOAD.JSON as written.
+#[tauri::command]
+fn label_read(app: AppHandle, mount: String) -> Option<serde_json::Value> {
+    if !app.state::<State>().current.lock().unwrap().contains_key(&mount) {
+        return None;
+    }
+    let root = std::path::Path::new(&mount);
+    let text = std::fs::read_to_string(root.join("SLOTLOAD.JSON")).ok()?;
+    let mut man: serde_json::Value = serde_json::from_str(&text).ok()?;
+    // Images come back inline so the editor can show them
+    if let Some(items) = man.pointer_mut("/label/items").and_then(|v| v.as_array_mut()) {
+        for it in items {
+            if let Some(src) = it.get("src").and_then(|s| s.as_str()).filter(|s| !s.starts_with("data:") && !s.contains("..")).map(str::to_string) {
+                if let Some(url) = media::data_url(&root.join(src)) {
+                    it["src"] = json!(url);
+                }
+            }
+        }
+    }
+    Some(man)
+}
+
+/// Writes a label to a mounted drive: SLOTLOAD.JSON at its root, and the label's pictures as
+/// files beside it in `slotload-art/`. Only Label Studio's Write button calls this, after the
+/// user picked the drive and confirmed. Signs it with your key when `sign` is set.
+#[tauri::command]
+async fn label_write(app: AppHandle, mount: String, manifest: serde_json::Value, sign: bool) -> Result<(), String> {
+    let known = app.state::<State>().current.lock().unwrap().contains_key(&mount);
+    if !known {
+        return Err("That drive isn't plugged in any more.".into());
+    }
+    let config_dir = app.state::<State>().config_dir.clone();
+    let root = PathBuf::from(&mount);
+    let man = tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value, String> {
+        use base64::Engine;
+        let mut man = manifest;
+        // Pictures: data URLs become files, so the manifest stays small and readable
+        if let Some(items) = man.pointer_mut("/label/items").and_then(|v| v.as_array_mut()) {
+            for (i, it) in items.iter_mut().enumerate() {
+                let Some(src) = it.get("src").and_then(|s| s.as_str()).map(str::to_string) else { continue };
+                let Some(rest) = src.strip_prefix("data:") else { continue };
+                let (meta, data) = rest.split_once(',').ok_or("a picture couldn't be read")?;
+                let ext = match meta.split(';').next().unwrap_or("") {
+                    "image/png" => "png",
+                    "image/jpeg" => "jpg",
+                    "image/gif" => "gif",
+                    "image/webp" => "webp",
+                    "image/svg+xml" => "svg",
+                    _ => return Err("pictures must be PNG, JPEG, GIF, WebP or SVG".into()),
+                };
+                let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| "a picture couldn't be read")?;
+                std::fs::create_dir_all(root.join("slotload-art")).map_err(|e| e.to_string())?;
+                let name = format!("slotload-art/picture-{}.{ext}", i + 1);
+                std::fs::write(root.join(&name), bytes).map_err(|e| format!("couldn't write {name}: {e}"))?;
+                it["src"] = json!(name);
+            }
+        }
+        if sign {
+            man = signing::sign(&man, &signing::key(&config_dir)?);
+        } else if let Some(o) = man.as_object_mut() {
+            o.remove("signature");
+        }
+        let text = serde_json::to_string_pretty(&man).map_err(|e| e.to_string())?;
+        let tmp = root.join("SLOTLOAD.JSON.tmp");
+        std::fs::write(&tmp, text + "\n").map_err(|e| format!("couldn't write to the drive: {e}"))?;
+        std::fs::rename(&tmp, root.join("SLOTLOAD.JSON")).map_err(|e| format!("couldn't write to the drive: {e}"))?;
+        Ok(man)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let _ = man;
+    // Read it back the way an insert would, so the tray and the next replay show the new label
+    let st = app.state::<State>();
+    let old = st.current.lock().unwrap().get(&mount).cloned();
+    if let Some(v) = old.and_then(|o| o.volume) {
+        let m = describe(&st, &v);
+        st.current.lock().unwrap().insert(mount.clone(), m);
+    }
+    refresh_tray(&app);
+    Ok(())
+}
+
+// --------------------------------------------------------------------- tray
+
+/// Something changed: tell the windows, and on Windows and Linux rebuild the native menu.
+fn refresh_tray(app: &AppHandle) {
+    let state = state_json(app);
+    for w in ["tray", "settings", "studio"] {
+        let _ = app.emit_to(w, "slot://state", state.clone());
+    }
+    let h = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(tray) = h.tray_by_id("main") {
+            let st = h.state::<State>();
+            let tip = match update_available(&st) {
+                Some(_) => "Slotload · update available".to_string(),
+                None => format!("Slotload · {}", status_line(&st)),
+            };
+            let _ = tray.set_tooltip(Some(tip));
+            if platform() != "mac" {
+                if let Ok(menu) = build_menu(&h) {
+                    let _ = tray.set_menu(Some(menu));
+                }
+            }
+        }
+    });
+}
+
+/// The native menu: Windows (right-click) and Linux (where tray icons only open menus). macOS
+/// gets the design's popover instead.
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let st = app.state::<State>();
     let s = st.settings.lock().unwrap().clone();
     let menu = Menu::new(app)?;
+    if let Some(v) = update_available(&st) {
+        menu.append(&MenuItem::with_id(app, "update", format!("Update available: v{v}…"), true, None::<&str>)?)?;
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
     menu.append(&MenuItem::with_id(app, "status", format!("Slotload · {}", status_line(&st)), false, None::<&str>)?)?;
-
-    let current = st.current.lock().unwrap().clone();
-    if current.is_empty() {
-        menu.append(&MenuItem::with_id(app, "none", "Nothing inserted", false, None::<&str>)?)?;
-    }
-    for (mount, m) in &current {
-        let sub = Submenu::with_items(
-            app,
-            format!("{} · {}", m.vol, m.kind_label),
-            true,
-            &[
-                &MenuItem::with_id(app, format!("replay:{mount}"), "Replay animation", true, None::<&str>)?,
-                &MenuItem::with_id(app, format!("open:{mount}"), "Open", true, None::<&str>)?,
-                &MenuItem::with_id(app, format!("eject:{mount}"), "Eject", true, None::<&str>)?,
-            ],
-        )?;
-        menu.append(&sub)?;
+    for (mount, m) in st.current.lock().unwrap().iter() {
+        menu.append(&MenuItem::with_id(app, format!("eject:{mount}"), format!("Eject {} ({})", m.vol, m.kind_label), true, None::<&str>)?)?;
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-
-    let demos = Submenu::new(app, "Try an animation", true)?;
-    for (id, label) in DEMOS {
-        demos.append(&MenuItem::with_id(app, format!("demo:{id}"), label, true, None::<&str>)?)?;
-    }
-    menu.append(&demos)?;
+    menu.append(&MenuItem::with_id(app, "studio", "Open Label Studio", true, None::<&str>)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-
-    menu.append(&CheckMenuItem::with_id(app, "paused", "Pause animations", true, s.paused, None::<&str>)?)?;
     menu.append(&CheckMenuItem::with_id(app, "sound", "Insert sounds", true, s.sound, None::<&str>)?)?;
     menu.append(&CheckMenuItem::with_id(app, "ask", "Ask before launching", true, s.ask_before_launch, None::<&str>)?)?;
-    let quiet = Submenu::with_items(
-        app,
-        "While focused or presenting",
-        true,
-        &[
-            &CheckMenuItem::with_id(app, "quiet:hold", "Skip animations", true, s.quiet_mode == "hold", None::<&str>)?,
-            &CheckMenuItem::with_id(app, "quiet:mute", "Play silently", true, s.quiet_mode == "mute", None::<&str>)?,
-            &CheckMenuItem::with_id(app, "quiet:ignore", "Play as usual", true, s.quiet_mode == "ignore", None::<&str>)?,
-            &PredefinedMenuItem::separator(app)?,
-            &CheckMenuItem::with_id(app, "calls", "Calls and slideshows count", true, s.calls_count, None::<&str>)?,
-        ],
-    )?;
-    menu.append(&quiet)?;
+    menu.append(&CheckMenuItem::with_id(app, "paused", "Pause animations", true, s.paused, None::<&str>)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-    let n = st.packs.lock().unwrap().len();
-    menu.append(&MenuItem::with_id(app, "packs_open", format!("Device packs ({n})…"), true, None::<&str>)?)?;
-    menu.append(&MenuItem::with_id(app, "packs_reload", "Reload packs", true, None::<&str>)?)?;
+    menu.append(&MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?)?;
+    menu.append(&MenuItem::with_id(app, "check_updates", "Check for updates…", true, None::<&str>)?)?;
+    menu.append(&MenuItem::with_id(app, "site", format!("Slotload v{} on iokig.com", updates::CURRENT), true, None::<&str>)?)?;
+    menu.append(&MenuItem::with_id(app, "kofi", "Support Slotload on Ko-fi", true, None::<&str>)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&MenuItem::with_id(app, "quit", "Quit Slotload", true, Some("CmdOrCtrl+Q"))?)?;
     Ok(menu)
 }
 
-fn refresh_tray(app: &AppHandle) {
-    let h = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        if let (Some(tray), Ok(menu)) = (h.tray_by_id("main"), build_menu(&h)) {
-            let _ = tray.set_menu(Some(menu));
-            let _ = tray.set_tooltip(Some(format!("Slotload · {}", status_line(&h.state::<State>()))));
-        }
-    });
+/// Actions from the native menu and the popover (which sends the same ids).
+#[tauri::command]
+fn tray_action(app: AppHandle, id: String) {
+    menu_event(&app, &id);
 }
 
 fn menu_event(app: &AppHandle, id: &str) {
-    let st = app.state::<State>();
-    let toggle = |f: &dyn Fn(&mut Settings)| {
-        let mut s = st.settings.lock().unwrap();
-        f(&mut s);
-        s.save(&st.settings_path);
-    };
     match id {
         "quit" => app.exit(0),
-        "paused" => toggle(&|s| s.paused = !s.paused),
-        "sound" => toggle(&|s| s.sound = !s.sound),
-        "ask" => toggle(&|s| s.ask_before_launch = !s.ask_before_launch),
-        "calls" => toggle(&|s| s.calls_count = !s.calls_count),
-        "packs_open" => {
-            let _ = std::fs::create_dir_all(&st.packs_dir);
-            let _ = open_volume(st.packs_dir.to_string_lossy().to_string());
+        "paused" => with_settings(app, |s| s.paused = !s.paused),
+        "sound" => with_settings(app, |s| s.sound = !s.sound),
+        "ask" => with_settings(app, |s| s.ask_before_launch = !s.ask_before_launch),
+        "settings" => {
+            let _ = open_window(app.clone(), "settings".into(), None);
         }
-        "packs_reload" => reload_packs(app),
+        "update" | "check_updates" => {
+            let _ = open_window(app.clone(), "settings/updates".into(), None);
+        }
+        "studio" => {
+            let _ = open_window(app.clone(), "studio".into(), None);
+        }
+        "site" | "kofi" => open_link(app.clone(), id.into()),
         _ => {
-            if let Some(mode) = id.strip_prefix("quiet:") {
-                let mode = mode.to_string();
-                toggle(&move |s| s.quiet_mode = mode.clone());
-            } else if let Some(demo) = id.strip_prefix("demo:") {
-                // A demo always plays (it's asked for), with sound if sound is on.
-                let (sound, ask) = {
-                    let s = st.settings.lock().unwrap();
-                    (s.sound, s.ask_before_launch)
-                };
-                show_overlay(app);
-                let _ = app.emit_to("overlay", "slot://demo", json!({ "id": demo, "sound": sound, "askBeforeLaunch": ask }));
-            } else if let Some(mount) = id.strip_prefix("replay:") {
-                let m = st.current.lock().unwrap().get(mount).cloned();
-                if let Some(m) = m {
-                    let pack = m.pack.as_ref().and_then(|pid| st.packs.lock().unwrap().iter().find(|p| &p.id == pid).map(|p| p.manifest.clone()));
-                    let s = st.settings.lock().unwrap().clone();
-                    let hub = hub_for(&st, mount);
-                    show_overlay(app);
-                    let _ = app.emit_to("overlay", "slot://insert", json!({ "media": m, "pack": pack, "hub": hub, "sound": s.sound, "askBeforeLaunch": s.ask_before_launch }));
-                }
-            } else if let Some(mount) = id.strip_prefix("open:") {
-                let _ = open_volume(mount.into());
-            } else if let Some(mount) = id.strip_prefix("eject:") {
+            if let Some(mount) = id.strip_prefix("eject:") {
                 // Same path as a Finder eject: the volume leaves and the watcher animates it.
                 let mount = mount.to_string();
                 std::thread::spawn(move || {
@@ -446,16 +751,16 @@ fn menu_event(app: &AppHandle, id: &str) {
             }
         }
     }
-    refresh_tray(app);
 }
 
-fn reload_packs(app: &AppHandle) {
+fn reload_packs(app: &AppHandle) -> Vec<String> {
     let st = app.state::<State>();
     let (p, errors) = packs::load(st.bundled_packs.as_deref(), &st.packs_dir);
     for e in &errors {
         eprintln!("slotload: pack skipped: {e}");
     }
     *st.packs.lock().unwrap() = p;
+    errors
 }
 
 // ---------------------------------------------------------------------- run
@@ -463,9 +768,38 @@ fn reload_packs(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Opening Slotload again opens Settings
+            let _ = open_window(app.clone(), "settings".into(), None);
+        }))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![overlay_interactive, overlay_done, launch, play_in_emulator, open_volume, eject_volume, settings_get])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            overlay_interactive,
+            overlay_done,
+            launch,
+            play_in_emulator,
+            open_volume,
+            eject_volume,
+            settings_get,
+            app_state,
+            set_settings,
+            tray_resize,
+            tray_action,
+            open_window,
+            open_link,
+            try_demo,
+            replay,
+            open_packs_folder,
+            reload_packs_cmd,
+            quit,
+            label_read,
+            label_write,
+            updates::check_for_updates,
+            updates::update_notes,
+            updates::install_update,
+            updates::open_update,
+        ])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -492,20 +826,33 @@ pub fn run() {
                 focus: Mutex::new(focus::Status::default()),
                 current: Mutex::new(BTreeMap::new()),
                 ports: Mutex::new(BTreeMap::new()),
+                config_dir: cfg,
+                tray_hidden_at: Mutex::new(None),
             });
 
             create_overlay(app.handle())?;
+            create_tray_window(app.handle())?;
             focus::request_access(false);
 
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
-            let menu = build_menu(app.handle())?;
-            TrayIconBuilder::with_id("main")
+            let mut tray = TrayIconBuilder::with_id("main")
                 .icon_templated(icon)
                 .tooltip("Slotload")
-                .menu(&menu)
-                .show_menu_on_left_click(true)
+                // Linux tray icons only open menus; elsewhere a click opens the popover
+                .show_menu_on_left_click(platform() == "linux")
                 .on_menu_event(|app, e| menu_event(app, e.id().as_ref()))
-                .build(app)?;
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click { rect, button, button_state: MouseButtonState::Up, .. } = event {
+                        // Windows keeps right-click for the native menu, as usual there
+                        if button == MouseButton::Left || (platform() == "mac" && button == MouseButton::Right) {
+                            toggle_tray(tray.app_handle(), rect);
+                        }
+                    }
+                });
+            if platform() != "mac" {
+                tray = tray.menu(&build_menu(app.handle())?);
+            }
+            tray.build(app)?;
 
             let h = app.handle().clone();
             volumes::watch(move |c| match c {
@@ -518,7 +865,16 @@ pub fn run() {
                 *h.state::<State>().focus.lock().unwrap() = status;
                 refresh_tray(&h);
             });
+            tauri::async_runtime::spawn(updates::run(app.handle().clone()));
             Ok(())
+        })
+        .on_window_event(|w, e| {
+            if w.label() == "tray" {
+                if let WindowEvent::Focused(false) = e {
+                    let _ = w.hide();
+                    *w.app_handle().state::<State>().tray_hidden_at.lock().unwrap() = Some(std::time::Instant::now());
+                }
+            }
         })
         .build(tauri::generate_context!())
         .expect("error while building Slotload")
