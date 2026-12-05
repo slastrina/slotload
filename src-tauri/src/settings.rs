@@ -17,6 +17,9 @@ pub struct Settings {
     pub calls_count: bool,
     /// Animations paused from the tray
     pub paused: bool,
+    /// Start Slotload when you log in (a LaunchAgent on macOS, the Run key on Windows,
+    /// an autostart entry on Linux)
+    pub launch_login: bool,
     /// Recently inserted media, newest first
     pub recent: Vec<Recent>,
     /// Check GitHub for a newer release once a day
@@ -76,6 +79,7 @@ impl Default for Settings {
             quiet_mode: "hold".into(),
             calls_count: true,
             paused: false,
+            launch_login: false,
             recent: vec![],
             update_check: true,
             update_latest: String::new(),

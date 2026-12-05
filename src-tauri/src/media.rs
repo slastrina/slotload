@@ -226,7 +226,7 @@ fn accent_for(kind: &str) -> &'static str {
     }
 }
 
-fn fill_template(v: &mut Value, vol: &str) {
+pub(crate) fn fill_template(v: &mut Value, vol: &str) {
     match v {
         Value::String(s) if s.contains("{vol}") => *s = s.replace("{vol}", vol),
         Value::Array(a) => a.iter_mut().for_each(|x| fill_template(x, vol)),

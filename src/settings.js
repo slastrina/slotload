@@ -60,6 +60,7 @@ const VIEWS = {
     <h1>General</h1>
     <p class="lede">Slotload watches for drives, cards and discs, and plays them into a drive on screen with the label and details it finds on them.</p>
     <div class="panel">
+      ${row('launchLogin', 'Start with your computer', 'Slotload opens in the menu bar when you log in.')}
       ${row('sound', 'Insert sounds', 'The drive noises: floppy seeks, CD spin-up, the USB chime.')}
       ${row('askBeforeLaunch', 'Ask before launching', 'A label with a launch command asks before it runs. A label can\'t turn this off.')}
       ${row('paused', 'Pause animations', 'Drives are still watched and listed in the menu; nothing plays.')}
@@ -116,10 +117,11 @@ const VIEWS = {
     <p class="eyebrow">Built in</p><div style="height:10px"></div>
     <div class="kinds" id="kinds"></div>
     <h2 class="eyebrow">Device packs (${S.packs.length})</h2>
-    <div class="panel packs">${S.packs.map((p) => `
-      <div class="pack"><span class="dot" style="background:${esc(p.accent)}"></span>
+    <div class="panel packs" id="packlist">${S.packs.map((p) => `
+      <div class="pack"><div class="pack-art" data-pack-art="${esc(p.id)}"></div>
         <div class="txt"><b>${esc(p.name)}</b><span>${esc(p.caption || (p.base ? `Plays in the ${p.base} drive` : 'Its own drive and animation'))}</span></div>
-        <span class="chip">${esc(p.base || 'custom')}</span><span class="chip">${esc(p.source)}</span></div>`).join('') || '<p class="muted">No packs loaded.</p>'}</div>
+        <span class="chip">${esc(p.base || 'custom')}</span><span class="chip">${esc(p.source)}</span>
+        <button class="btn small" data-try-pack="${esc(p.id)}">▶ Play</button></div>`).join('') || '<p class="muted">No packs loaded.</p>'}</div>
     <h2 class="eyebrow">Drives you've hidden</h2>
     <div class="panel packs">${(S.settings.hiddenDevices || []).map((d, i) => `
       <div class="pack"><div class="txt"><b>${esc(d.name)}</b><span>${esc(d.kindLabel)} · no animations, still in the menu</span></div><button class="btn small" data-unhide="${i}">Show again</button></div>`).join('') || '<p class="muted" style="margin:12px 0">None. "Don\'t show for this drive" on a drive\'s card hides its animations.</p>'}</div>
@@ -215,6 +217,15 @@ function render() {
     g.appendChild(hub);
   }
   if (section === 'media') {
+    // Each pack's media as it will look: its label template on its base media, or its own image
+    for (const p of S.packs) {
+      const box = main.querySelector(`[data-pack-art="${CSS.escape(p.id)}"]`);
+      if (!box) continue;
+      const pv = p.preview || {};
+      if (pv.kind && DIMS[pv.kind]) box.appendChild(art(pv.kind, pv.label, 52));
+      else if (pv.image) { const img = document.createElement('img'); img.src = pv.image; img.alt = ''; img.style.cssText = 'max-width:52px;max-height:52px'; box.appendChild(img); }
+      else box.innerHTML = `<span class="dot" style="background:${esc(p.accent)}"></span>`;
+    }
     const k = document.getElementById('kinds');
     const KINDS = [['floppy', '3.5" floppy', '1.44 MB disks'], ['zip', 'Zip disk', 'Iomega 100 / 250'], ['cd', 'CD-ROM', 'Optical, up to 900 MB'], ['dvd', 'DVD', 'Optical, up to 8.5 GB'], ['bd', 'Blu-ray', 'Optical, bigger'], ['sd', 'SD card', 'Card readers'], ['usb', 'USB drive', 'Into the hub'], ['umd', 'PSP UMD', 'PSP UMD streamer']];
     for (const [kind, name, sub] of KINDS) {
@@ -300,6 +311,8 @@ main.addEventListener('click', (e) => {
   if (d && DO[d.dataset.do]) return DO[d.dataset.do]();
   const l = t.closest('[data-link]');
   if (l) return invoke('open_link', { which: l.dataset.link });
+  const tp = t.closest('[data-try-pack]');
+  if (tp) return invoke('try_pack', { id: tp.dataset.tryPack });
   const h = t.closest('[data-unhide]');
   if (h) return set({ hiddenDevices: S.settings.hiddenDevices.filter((_, i) => i !== Number(h.dataset.unhide)) });
   const u = t.closest('[data-untrust]');

@@ -394,7 +394,7 @@ fn state_json(app: &AppHandle) -> serde_json::Value {
         .lock()
         .unwrap()
         .iter()
-        .map(|p| json!({ "id": p.id, "name": p.name, "accent": p.accent, "base": p.base, "source": p.source, "caption": p.manifest.get("caption") }))
+        .map(|p| json!({ "id": p.id, "name": p.name, "accent": p.accent, "base": p.base, "source": p.source, "caption": p.manifest.get("caption"), "preview": pack_preview(p) }))
         .collect();
     let own = signing::key(&st.config_dir).ok().map(|k| signing::public_key(&k)).unwrap_or_default();
     json!({
@@ -414,10 +414,51 @@ fn state_json(app: &AppHandle) -> serde_json::Value {
     })
 }
 
+/// Start with the computer, or not (Settings → General).
+fn set_autostart(app: &AppHandle, on: bool) {
+    use tauri_plugin_autostart::ManagerExt;
+    let al = app.autolaunch();
+    let _ = if on { al.enable() } else { al.disable() };
+}
+
 /// Media apps on this computer, looked up once (Settings → Open with lists them).
 fn installed_apps() -> Vec<openwith::App> {
     static APPS: std::sync::OnceLock<Vec<openwith::App>> = std::sync::OnceLock::new();
     APPS.get_or_init(openwith::installed).clone()
+}
+
+/// The name a pack's demo and preview use for the drive ("GOPRO_CARD").
+fn pack_sample_name(p: &packs::Pack) -> String {
+    p.manifest.get("sampleName").and_then(|v| v.as_str()).map(str::to_string).unwrap_or_else(|| p.id.to_uppercase().replace('-', "_"))
+}
+
+/// What a pack's media looks like, for Settings: its label on its base media, or its own image.
+fn pack_preview(p: &packs::Pack) -> serde_json::Value {
+    let mut label = p.manifest.get("label").cloned().unwrap_or(json!({}));
+    media::fill_template(&mut label, &pack_sample_name(p));
+    json!({ "kind": p.base, "label": label, "image": p.manifest.pointer("/media/image") })
+}
+
+/// Settings → a pack's Play: its insert animation on sample media.
+#[tauri::command]
+fn try_pack(app: AppHandle, id: String) -> Result<(), String> {
+    let (media, manifest) = {
+        let st = app.state::<State>();
+        let packs = st.packs.lock().unwrap();
+        let p = packs.iter().find(|p| p.id == id).ok_or("No such pack")?;
+        let preview = pack_preview(p);
+        let vol = pack_sample_name(p);
+        let media = json!({
+            "kind": p.base.clone().unwrap_or_else(|| p.id.clone()), "pack": p.id, "vol": vol, "kindLabel": p.name, "accent": p.accent,
+            "caption": p.manifest.get("caption").and_then(|c| c.as_str()).unwrap_or("Device pack preview"),
+            "label": preview["label"], "app": "", "run": "",
+        });
+        (media, p.manifest.clone())
+    };
+    let (sound, ask) = read_settings(&app, |s| (s.sound, s.ask_before_launch));
+    show_overlay(&app);
+    let _ = app.emit_to("overlay", "slot://demo", json!({ "id": "pack", "media": media, "pack": manifest, "sound": sound, "askBeforeLaunch": ask }));
+    Ok(())
 }
 
 #[tauri::command]
@@ -429,6 +470,7 @@ fn app_state(app: AppHandle) -> serde_json::Value {
 #[tauri::command]
 fn set_settings(app: AppHandle, patch: serde_json::Value) -> Result<(), String> {
     let mut err = None;
+    let was_login = read_settings(&app, |s| s.launch_login);
     with_settings(&app, |s| {
         let mut v = serde_json::to_value(&*s).unwrap_or_default();
         if let (Some(o), Some(p)) = (v.as_object_mut(), patch.as_object()) {
@@ -445,6 +487,10 @@ fn set_settings(app: AppHandle, patch: serde_json::Value) -> Result<(), String> 
             Err(e) => err = Some(e.to_string()),
         }
     });
+    let login = read_settings(&app, |s| s.launch_login);
+    if login != was_login {
+        set_autostart(&app, login);
+    }
     // What's plugged in follows a new "Open with" choice straight away
     let st = app.state::<State>();
     let rules = st.settings.lock().unwrap().open_with.clone();
@@ -881,6 +927,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             overlay_interactive,
@@ -906,6 +953,7 @@ pub fn run() {
             open_on_drive,
             choose_on_drive,
             print_studio,
+            try_pack,
             quit,
             label_read,
             label_write,
@@ -946,6 +994,11 @@ pub fn run() {
 
             create_overlay(app.handle())?;
             create_tray_window(app.handle())?;
+            // Keep the login item in step with the setting (it may have been moved or removed);
+            // debug builds leave it alone so a dev copy never registers itself
+            if !cfg!(debug_assertions) && read_settings(app.handle(), |s| s.launch_login) {
+                set_autostart(app.handle(), true);
+            }
             focus::request_access(false);
 
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;

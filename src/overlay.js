@@ -712,7 +712,7 @@ if (tauri) {
   tauri.event.listen('slot://demo', (e) => {
     if (e.payload.id === 'hub') return hubDemo(e.payload);
     // Label Studio's "Try the insert": the label being designed, as demo media
-    if (e.payload.media) return onInsert({ media: { files: [], mount: '', insertSound: true, demo: true, ...e.payload.media }, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
+    if (e.payload.media) return onInsert({ media: { files: [], mount: '', insertSound: true, demo: true, ...e.payload.media }, pack: e.payload.pack, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
     const m = SAMPLES[e.payload.id];
     if (m) onInsert({ media: { files: [], mount: '', insertSound: true, ...m }, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
   });
