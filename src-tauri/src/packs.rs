@@ -30,6 +30,10 @@ pub struct Pack {
     pub manifest: Value,
     /// Where it came from: "bundled" | "user"
     pub source: String,
+    /// The built-in drive it reuses ("usb", "sd", ...), if it's a `base` pack
+    pub base: Option<String>,
+    /// Higher is checked first, so a specific pack (GoPro) beats a general one (camera card)
+    pub priority: i64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -108,8 +112,12 @@ pub fn load(bundled: Option<&Path>, user: &Path) -> (Vec<Pack>, Vec<String>) {
             }
         }
     }
+    packs.sort_by_key(|p| -p.priority);
     (packs, errors)
 }
+
+/// The built-in kinds; pack ids can't take these names.
+pub const BUILT_IN: [&str; 8] = ["floppy", "cd", "dvd", "bd", "usb", "umd", "zip", "sd"];
 
 fn load_one(dir: &Path, source: &str) -> Result<Pack, String> {
     let text = fs::read_to_string(dir.join("pack.json")).map_err(|e| e.to_string())?;
@@ -118,7 +126,7 @@ fn load_one(dir: &Path, source: &str) -> Result<Pack, String> {
     if !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err(format!("id \"{id}\": use letters, digits, - and _"));
     }
-    if ["floppy", "cd", "usb", "umd"].contains(&id.as_str()) {
+    if BUILT_IN.contains(&id.as_str()) {
         return Err(format!("id \"{id}\" is a built-in kind"));
     }
     let name = man.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
@@ -146,7 +154,9 @@ fn load_one(dir: &Path, source: &str) -> Result<Pack, String> {
             man["scriptSource"] = json!(fs::read_to_string(&p).map_err(|e| format!("script {script}: {e}"))?);
         }
     }
-    Ok(Pack { id, name, accent, dir: dir.into(), rules, manifest: man, source: source.into() })
+    let base = man.get("base").and_then(Value::as_str).filter(|b| BUILT_IN.contains(b)).map(str::to_string);
+    let priority = man.get("priority").and_then(Value::as_i64).unwrap_or(0);
+    Ok(Pack { id, name, accent, dir: dir.into(), rules, manifest: man, source: source.into(), base, priority })
 }
 
 /// Any string value naming a file inside the pack (an image or a sound) becomes a data URL.

@@ -28,8 +28,35 @@ accent colour:
 }
 ```
 
-`base` is one of `floppy`, `cd`, `usb` or `umd`. The label art still comes from the media's
-`SLOTLOAD.JSON` if it has one.
+`base` is one of `floppy`, `cd`, `dvd`, `bd`, `zip`, `sd`, `usb` or `umd`. A base pack can also
+give a caption and a label template, which every matching drive gets unless it carries its own
+`SLOTLOAD.JSON`:
+
+```json
+{
+  "id": "camera-card",
+  "name": "Camera card",
+  "base": "sd",
+  "priority": 0,
+  "caption": "Photos found (DCIM)",
+  "match": { "files": ["DCIM"] },
+  "label": { "body": "#1d1f24", "labelBg": "#e9483b", "items": [
+    { "type": "art", "art": "camera", "x": 34, "y": 6, "w": 32, "color": "#ffffff" },
+    { "type": "text", "text": "{vol}", "size": 13, "fitWidth": 96, "font": "grotesk", "x": 4, "y": 60, "w": 92, "align": "center" }
+  ] }
+}
+```
+
+- `{vol}` in any label text becomes the volume name.
+- `fitWidth` shrinks that text item from `size` until it fits in that many pixels.
+- `priority` decides between packs that both match: higher wins, so `gopro` (`DCIM/100GOPRO`,
+  priority 10) beats `camera-card` (`DCIM`, priority 0). The default is 0.
+- Label art: `rocket`, `sun`, `joystick`, `terminal`, `note`, `star`, `camera`, `chip`, `book`,
+  `berry`, `play`, `disc`.
+
+The bundled packs in [`packs/`](../packs) are all of this kind and make good starting points:
+camera cards, GoPro, Raspberry Pi boot cards, Switch, 3DS and Analogue Pocket SD cards, UF2
+bootloaders, Kindles, iPods in disk mode, Ventoy drives and macOS installers.
 
 ## 2. Declare your own drive and animations
 
@@ -89,8 +116,10 @@ Every rule you give must hold. A pack with no rules never matches on its own.
 | `fs` | `["udf", "cd9660"]` | Filesystem type |
 | `minSize`, `maxSize` | `1474560` | Volume size in bytes |
 
-A pack's match is checked before Slotload's own guess (floppy by size, CD by filesystem, UMD by
-the PSP streamer's metadata).
+A pack's match is checked before Slotload's own guess: an optical disc is a CD, DVD or Blu-ray
+by size, 3 MB or less is a floppy, an Iomega drive or a 96 MB disk is a Zip, the Mac's SD slot or a
+card reader is an SD card, a disc with the PSP streamer's metadata is a UMD, and anything else
+plugged in is a USB drive.
 
 ## 3. A script that draws everything
 

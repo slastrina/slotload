@@ -1,0 +1,54 @@
+{
+  "id": "ventoy",
+  "name": "Ventoy boot drive",
+  "base": "usb",
+  "priority": 6,
+  "accent": "#7fe3ff",
+  "caption": "Boots any ISO you copy onto it",
+  "match": {
+    "volumeName": "(?i)^ventoy$"
+  },
+  "label": {
+    "body": "#3a6df0",
+    "labelBg": "#16181c",
+    "lined": false,
+    "items": [
+      {
+        "id": "a1",
+        "type": "art",
+        "art": "disc",
+        "x": 26,
+        "y": 6,
+        "w": 48,
+        "color": "#ffffff"
+      },
+      {
+        "id": "t1",
+        "type": "text",
+        "text": "{vol}",
+        "font": "grotesk",
+        "weight": 700,
+        "size": 15,
+        "fitWidth": 84,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 52,
+        "w": 92,
+        "align": "center"
+      },
+      {
+        "id": "t2",
+        "type": "text",
+        "text": "MULTIBOOT",
+        "font": "mono",
+        "size": 8,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 72,
+        "w": 92,
+        "align": "center",
+        "ls": "0.1em"
+      }
+    ]
+  }
+}

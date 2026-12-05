@@ -53,6 +53,9 @@ pub struct Media {
     pub size: u64,
     /// An emulator that can play it (PPSSPP for a UMD), when one is installed
     pub emulator: Option<String>,
+    /// The built-in drive a `base` pack plays in
+    #[serde(skip)]
+    pub look: Option<String>,
 }
 
 pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
@@ -75,6 +78,7 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
         umd: None,
         size: v.total,
         emulator: None,
+        look: None,
     };
 
     let manifest = read_manifest(root);
@@ -83,6 +87,17 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
         m.pack = Some(pack.id.clone());
         m.kind_label = pack.name.clone();
         m.accent = pack.accent.clone();
+        if let Some(c) = pack.manifest.get("caption").and_then(Value::as_str) {
+            m.caption = c.into();
+        }
+        // A pack's label template: "{vol}" becomes the volume name, and a text item with
+        // "fitWidth" shrinks to fit that many pixels.
+        if let Some(label) = pack.manifest.get("label").filter(|l| l.get("items").is_some()) {
+            let mut l = label.clone();
+            fill_template(&mut l, &m.vol);
+            m.label = l;
+        }
+        m.look = pack.base.clone();
     } else if manifest.is_none() {
         if let Some(umd) = read_umd(root) {
             apply_umd(&mut m, umd);
@@ -113,11 +128,29 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
     m
 }
 
-fn base_kind(v: &Volume) -> String {
+const MB: u64 = 1024 * 1024;
+const GB: u64 = 1024 * MB;
+
+/// The drive a volume plays in, from what the system says about it.
+pub fn base_kind(v: &Volume) -> String {
+    let media = v.media_name.to_lowercase();
+    let sd_name = regex::Regex::new(r"(?i)(^|[^a-z])(sd|sdhc|sdxc|micro ?sd|mmc|card reader|sd/mmc)([^a-z]|$)").unwrap();
     if v.is_optical() {
-        "cd"
-    } else if v.total > 0 && v.total <= 3 * 1024 * 1024 {
+        // A CD holds at most ~900 MB and a DVD 8.5 GB; anything bigger is a Blu-ray
+        if v.total > 9 * GB {
+            "bd"
+        } else if v.total > 900 * MB {
+            "dvd"
+        } else {
+            "cd"
+        }
+    } else if v.total > 0 && v.total <= 3 * MB {
         "floppy"
+    } else if media.contains("zip") || (v.total > 90 * MB && v.total <= 100 * MB) || (v.total > 225 * MB && v.total <= 240 * MB && media.contains("iomega")) {
+        // Iomega Zip 100 (96 MB) and Zip 250 (239 MB)
+        "zip"
+    } else if v.protocol == "Secure Digital" || sd_name.is_match(&v.media_name) {
+        "sd"
     } else {
         "usb"
     }
@@ -128,7 +161,11 @@ pub fn kind_label(kind: &str) -> &'static str {
     match kind {
         "floppy" => "3.5\" floppy",
         "cd" => "CD-ROM",
+        "dvd" => "DVD",
+        "bd" => "Blu-ray disc",
         "umd" => "UMD",
+        "zip" => "Zip disk",
+        "sd" => "SD card",
         _ => "USB drive",
     }
 }
@@ -137,8 +174,28 @@ fn accent_for(kind: &str) -> &'static str {
     match kind {
         "floppy" => "#7b93ff",
         "cd" => "#ff5fa2",
+        "dvd" => "#c58cff",
+        "bd" => "#4fa3ff",
         "umd" => "#ffd166",
+        "zip" => "#5ad1c4",
+        "sd" => "#7fe3ff",
         _ => "#ffb547",
+    }
+}
+
+fn fill_template(v: &mut Value, vol: &str) {
+    match v {
+        Value::String(s) if s.contains("{vol}") => *s = s.replace("{vol}", vol),
+        Value::Array(a) => a.iter_mut().for_each(|x| fill_template(x, vol)),
+        Value::Object(o) => {
+            o.values_mut().for_each(|x| fill_template(x, vol));
+            if let (Some(w), Some(text)) = (o.get("fitWidth").and_then(Value::as_f64), o.get("text").and_then(Value::as_str)) {
+                let max = o.get("size").and_then(Value::as_f64).unwrap_or(16.0);
+                let size = fit_size(text, w, max, 7.0);
+                o.insert("size".into(), json!(size));
+            }
+        }
+        _ => {}
     }
 }
 
@@ -158,7 +215,7 @@ fn read_manifest(root: &Path) -> Option<Value> {
 
 fn apply_manifest(m: &mut Media, man: &Value, root: &Path) {
     if let Some(kind) = man.get("media").and_then(Value::as_str) {
-        if ["floppy", "cd", "usb", "umd"].contains(&kind) && m.pack.is_none() {
+        if crate::packs::BUILT_IN.contains(&kind) && m.pack.is_none() {
             m.kind = kind.into();
         }
     }
@@ -307,28 +364,30 @@ fn fit_size(text: &str, width_px: f64, max: f64, min: f64) -> f64 {
 }
 
 fn default_label(m: &Media) -> Value {
+    // A `base` pack without its own label looks like its drive's media
+    let k = m.look.as_deref().unwrap_or(&m.kind);
     let stick = STICKS[name_hash(&m.vol) % STICKS.len()];
-    let (body, bg, color) = match m.kind.as_str() {
+    let (body, bg, color) = match k {
         "floppy" => ("#2b2c30", "#f1efe8", "#2b2b2b"),
-        "cd" => ("#c9ced4", "#f4f5f7", "#1b1c1f"),
+        "cd" | "dvd" | "bd" => ("#c9ced4", "#f4f5f7", "#1b1c1f"),
         "umd" => ("#e6e7ea", "#0d1b2a", "#e8f4ff"),
+        "zip" => ("#2a3550", "#f4f1e8", "#1f2a44"),
+        "sd" => ("#1d1f24", "#2f6fed", "#ffffff"),
         _ => (stick, "#ffffff", "#16181c"),
     };
-    let font = if m.kind == "floppy" { "marker" } else { "grotesk" };
-    let (x, y, w, align) = match m.kind.as_str() {
-        "floppy" => (8, 24, 84, "left"),
-        "usb" => (4, 40, 92, "center"),
-        _ => (10, 66, 80, "center"),
+    let font = if k == "floppy" || k == "zip" { "marker" } else { "grotesk" };
+    // Where the name goes, and how wide the label is there (px), so long names shrink to fit
+    let (x, y, w, align, width, max) = match k {
+        "floppy" => (8, 24, 84, "left", 150.0, 20.0),
+        "zip" => (8, 22, 84, "left", 150.0, 20.0),
+        "usb" => (4, 40, 92, "center", 84.0, 15.0),
+        "sd" => (6, 30, 88, "center", 88.0, 15.0),
+        _ => (10, 66, 80, "center", 190.0, 20.0),
     };
-    // The disk's own name is the label: shrink long names to fit (the USB label is ~84px wide)
-    let size = match m.kind.as_str() {
-        "usb" => fit_size(&m.vol, 84.0, 15.0, 8.0),
-        "floppy" => fit_size(&m.vol, 150.0, 20.0, 10.0),
-        _ => fit_size(&m.vol, 190.0, 20.0, 10.0),
-    };
+    let size = fit_size(&m.vol, width, max, 8.0);
     json!({
-        "body": body, "labelBg": bg, "lined": m.kind == "floppy",
-        "items": [ { "id": "t1", "type": "text", "text": m.vol, "font": font, "weight": 700, "size": size, "color": color, "x": x, "y": y, "w": w, "align": align, "rot": if m.kind == "floppy" { -3 } else { 0 } } ]
+        "body": body, "labelBg": bg, "lined": k == "floppy",
+        "items": [ { "id": "t1", "type": "text", "text": m.vol, "font": font, "weight": 700, "size": size, "color": color, "x": x, "y": y, "w": w, "align": align, "rot": if k == "floppy" || k == "zip" { -3 } else { 0 } } ]
     })
 }
 
@@ -407,6 +466,52 @@ mod tests {
         assert_eq!(classify(&vol(&d, "cd9660", 700_000_000), &[]).kind, "cd");
         assert_eq!(classify(&vol(&d, "msdos", 1_474_560), &[]).kind, "floppy");
         assert_eq!(classify(&vol(&d, "exfat", 32_000_000_000), &[]).kind, "usb");
+    }
+
+    #[test]
+    fn bundled_packs_recognise_drives() {
+        let bundled = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../packs");
+        let (packs, errors) = crate::packs::load(Some(&bundled), Path::new("/nonexistent"));
+        assert!(errors.is_empty(), "{errors:?}");
+        let d = tmpdir("gopro");
+        fs::create_dir_all(d.join("DCIM/100GOPRO")).unwrap();
+        let mut v = vol(&d, "exfat", 64 * GB);
+        v.name = "GOPRO_HERO11_CARD".into();
+        let m = finish(classify(&v, &packs));
+        assert_eq!(m.pack.as_deref(), Some("gopro"), "the specific pack wins over camera-card");
+        assert_eq!(m.label["items"][1]["text"], "GOPRO_HERO11_CARD");
+        assert!(m.label["items"][1]["size"].as_f64().unwrap() < 13.0, "long name shrinks");
+        let c = tmpdir("camera");
+        fs::create_dir_all(c.join("dcim")).unwrap();
+        assert_eq!(finish(classify(&vol(&c, "exfat", 64 * GB), &packs)).pack.as_deref(), Some("camera-card"));
+        let u = tmpdir("uf2");
+        fs::write(u.join("INFO_UF2.TXT"), "UF2 Bootloader").unwrap();
+        assert_eq!(finish(classify(&vol(&u, "msdos", 128 * MB), &packs)).pack.as_deref(), Some("uf2-board"));
+        for d in [d, c, u] {
+            let _ = fs::remove_dir_all(d);
+        }
+    }
+
+    #[test]
+    fn new_kinds() {
+        let mut v = vol(Path::new("/x"), "udf", 4 * GB);
+        assert_eq!(base_kind(&v), "dvd");
+        v.total = 23 * GB;
+        assert_eq!(base_kind(&v), "bd");
+        v.total = 650 * MB;
+        assert_eq!(base_kind(&v), "cd");
+        let mut z = vol(Path::new("/x"), "msdos", 96 * MB);
+        assert_eq!(base_kind(&z), "zip");
+        z.total = 32 * GB;
+        z.media_name = "APPLE SD Card Reader Media".into();
+        assert_eq!(base_kind(&z), "sd");
+        z.media_name = "SanDisk Cruzer Media".into();
+        assert_eq!(base_kind(&z), "usb");
+        z.media_name = "Generic- SD/MMC Media".into();
+        assert_eq!(base_kind(&z), "sd");
+        z.media_name = String::new();
+        z.protocol = "Secure Digital".into();
+        assert_eq!(base_kind(&z), "sd");
     }
 
     #[test]

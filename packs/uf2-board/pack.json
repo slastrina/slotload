@@ -1,0 +1,56 @@
+{
+  "id": "uf2-board",
+  "name": "UF2 bootloader",
+  "base": "usb",
+  "priority": 8,
+  "accent": "#2fbf71",
+  "caption": "Drop a .uf2 file on it to flash the board",
+  "match": {
+    "files": [
+      "INFO_UF2.TXT"
+    ]
+  },
+  "label": {
+    "body": "#2f8f6b",
+    "labelBg": "#e8f6ee",
+    "lined": false,
+    "items": [
+      {
+        "id": "a1",
+        "type": "art",
+        "art": "chip",
+        "x": 26,
+        "y": 6,
+        "w": 48,
+        "color": "#16181c"
+      },
+      {
+        "id": "t1",
+        "type": "text",
+        "text": "{vol}",
+        "font": "grotesk",
+        "weight": 700,
+        "size": 15,
+        "fitWidth": 84,
+        "color": "#16181c",
+        "x": 4,
+        "y": 52,
+        "w": 92,
+        "align": "center"
+      },
+      {
+        "id": "t2",
+        "type": "text",
+        "text": "BOOTLOADER",
+        "font": "mono",
+        "size": 8,
+        "color": "#16181c",
+        "x": 4,
+        "y": 72,
+        "w": 92,
+        "align": "center",
+        "ls": "0.1em"
+      }
+    ]
+  }
+}

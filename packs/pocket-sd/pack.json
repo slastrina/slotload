@@ -1,0 +1,58 @@
+{
+  "id": "pocket-sd",
+  "name": "Analogue Pocket SD card",
+  "base": "sd",
+  "priority": 6,
+  "accent": "#d6d9df",
+  "caption": "Cores, assets and platforms",
+  "match": {
+    "files": [
+      "Cores",
+      "Assets",
+      "Platforms"
+    ]
+  },
+  "label": {
+    "body": "#1d1f24",
+    "labelBg": "#16181c",
+    "lined": false,
+    "items": [
+      {
+        "id": "a1",
+        "type": "art",
+        "art": "chip",
+        "x": 34,
+        "y": 6,
+        "w": 32,
+        "color": "#ffffff"
+      },
+      {
+        "id": "t1",
+        "type": "text",
+        "text": "{vol}",
+        "font": "grotesk",
+        "weight": 700,
+        "size": 13,
+        "fitWidth": 96,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 60,
+        "w": 92,
+        "align": "center"
+      },
+      {
+        "id": "t2",
+        "type": "text",
+        "text": "POCKET",
+        "font": "mono",
+        "size": 7,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 80,
+        "w": 92,
+        "align": "center",
+        "ls": "0.1em"
+      }
+    ]
+  }
+}

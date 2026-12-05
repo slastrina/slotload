@@ -146,7 +146,26 @@ export class Synth {
     if (kind === 'floppy') { this.thump(t, 110, 50, 0.12, 0.5); this.click(t, 900, 0.04, 0.45); this.click(t + 0.1, 2200, 0.02, 0.3); }
     if (kind === 'cd') { this.hum(t, 0.9, 210, 30, 0.05, 'sawtooth', 600, 0.9); this.click(t + 0.2, 1800, 0.02, 0.35); this.hum(t + 0.25, 0.6, 150, 90, 0.06, 'square', 900, 0.5); }
     if (kind === 'usb') { this.tone(t, 987.77, 0.18, 0.1); this.tone(t + 0.15, 659.25, 0.3, 0.1); }
+    if (kind === 'zip') { this.thump(t, 90, 45, 0.14, 0.55); this.hum(t + 0.05, 0.35, 160, 80, 0.04, 'sawtooth', 500, 0.5); this.click(t + 0.32, 1200, 0.03, 0.4); }
+    if (kind === 'sd') { this.click(t, 3200, 0.012, 0.35); this.click(t + 0.09, 2400, 0.015, 0.3); }
     if (kind === 'umd') { this.hum(t, 0.7, 380, 60, 0.04, 'sawtooth', 1000, 0.7); this.click(t + 0.2, 2800, 0.012, 0.4); this.thump(t + 0.2, 300, 140, 0.05, 0.25); }
+  }
+
+  /** An SD card pushed past the latch: a firm click, then a lighter one as it settles. */
+  cardIn() {
+    const ac = this.ctx(); if (!ac) return;
+    const t = ac.currentTime;
+    this.click(t, 2600, 0.014, 0.45);
+    this.click(t + 0.11, 3400, 0.01, 0.3);
+  }
+
+  /** A Zip drive taking a cartridge: a soft thunk and the motor pulling it in. */
+  zipInsert() {
+    const ac = this.ctx(); if (!ac) return;
+    const t = ac.currentTime;
+    this.thump(t, 120, 55, 0.12, 0.5);
+    this.hum(t + 0.08, 0.5, 120, 180, 0.04, 'sawtooth', 600, 0.45);
+    this.click(t + 0.55, 1500, 0.02, 0.3);
   }
 
   /** A pack's own sound file (data URL). */

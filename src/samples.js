@@ -48,4 +48,32 @@ export const SAMPLES = {
       { id: 't1', type: 'text', text: 'scans + notes', font: 'marker', size: 17, color: '#2b2b2b', x: 10, y: 24, rot: -4 },
     ] },
   },
+  holiday: {
+    kind: 'sd', vol: 'EOS_DIGITAL', kindLabel: 'Camera card', app: '', run: '', accent: '#7fe3ff', capacity: '64GB',
+    caption: 'Photos found (DCIM)', fs: 'exfat',
+    files: [['DCIM', 0], ['IMG_0412.JPG', 6400000], ['IMG_0413.JPG', 6100000], ['MVI_0414.MP4', 182000000]],
+    label: { body: '#1d1f24', labelBg: '#e9483b', lined: false, items: [
+      { id: 'a1', type: 'art', art: 'camera', x: 36, y: 8, w: 28, color: '#ffffff' },
+      { id: 't1', type: 'text', text: 'EOS_DIGITAL', font: 'grotesk', weight: 700, size: 12, color: '#ffffff', x: 4, y: 62, w: 92, align: 'center' },
+    ] },
+  },
+  backup97: {
+    kind: 'zip', vol: 'BACKUP_97', kindLabel: 'Zip disk', app: '', run: '', accent: '#5ad1c4', size: 100431872,
+    caption: 'Label found, no launch manifest',
+    files: [['THESIS.DOC', 2400000], ['PHOTOS', 0], ['MIXTAPE.MP3', 4800000]],
+    label: { body: '#2a3550', labelBg: '#f4f1e8', lined: true, items: [
+      { id: 't1', type: 'text', text: 'Backup', font: 'marker', size: 24, color: '#1f2a44', x: 8, y: 12, rot: -3 },
+      { id: 't2', type: 'text', text: 'March 1997 · do not erase', font: 'marker', size: 11, color: '#b3261e', x: 9, y: 58, rot: -2 },
+    ] },
+  },
+  cinema: {
+    kind: 'dvd', vol: 'SUMMER_REELS', kindLabel: 'DVD', app: '', run: '', accent: '#c58cff',
+    caption: 'Video disc (VIDEO_TS)',
+    files: [['VIDEO_TS', 0], ['AUDIO_TS', 0]],
+    label: { body: '#d9c7a2', labelBg: '#1c1530', lined: false, items: [
+      { id: 'a1', type: 'art', art: 'star', x: 40, y: 8, w: 20, color: '#c58cff' },
+      { id: 't1', type: 'text', text: 'SUMMER REELS', font: 'grotesk', weight: 700, size: 20, color: '#f4f1ff', x: 10, y: 70, w: 80, align: 'center', ls: '0.06em' },
+      { id: 't2', type: 'text', text: 'HOME MOVIES · 2009', font: 'mono', size: 9, color: '#c58cff', x: 10, y: 81, w: 80, align: 'center', ls: '0.14em' },
+    ] },
+  },
 };

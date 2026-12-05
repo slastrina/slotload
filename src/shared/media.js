@@ -7,7 +7,17 @@ export const DIMS = {
   cd: { w: 300, h: 300, lb: { l: 2, t: 2, w: 96, h: 96, r: '50%', shadow: 'none' } },
   usb: { w: 120, h: 286, lb: { l: 12, t: 17, w: 76, h: 50, r: '6px', shadow: '0 1px 1px rgba(0,0,0,0.2)' } },
   umd: { w: 220, h: 222, lb: { l: 6.818, t: 4.505, w: 86.364, h: 85.586, r: '50%', shadow: 'none' } },
+  zip: { w: 230, h: 236, lb: { l: 10, t: 22, w: 80, h: 40, r: '3px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)' } },
+  sd: { w: 128, h: 168, lb: { l: 9, t: 24, w: 82, h: 52, r: '4px', shadow: 'none' } },
 };
+// DVDs and Blu-rays are drawn like CDs, with their own disc surface
+DIMS.dvd = DIMS.cd;
+DIMS.bd = DIMS.cd;
+
+/** Which drive a kind plays in: DVDs and Blu-rays use the CD drive. */
+export function driveOf(kind) {
+  return kind === 'dvd' || kind === 'bd' ? 'cd' : kind;
+}
 
 const FONTS = {
   marker: "'Permanent Marker', cursive",
@@ -16,7 +26,15 @@ const FONTS = {
   sans: 'Inter, sans-serif',
 };
 
+export const ART_NAMES = { rocket: 'Rocket', sun: 'Sunset', joystick: 'Joystick', terminal: 'Terminal', note: 'Music note', star: 'Star', camera: 'Camera', chip: 'Chip', book: 'Book', berry: 'Berry', play: 'Play', disc: 'Disc' };
+
 const ART = {
+  camera: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h12l4-6h16l4 6h12v28H8z"/><circle cx="32" cy="35" r="9"/><path d="M48 27h3"/></svg>',
+  chip: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="32" height="32" rx="3"/><rect x="25" y="25" width="14" height="14" rx="1"/><path d="M24 16V9M32 16V9M40 16V9M24 55v-7M32 55v-7M40 55v-7M16 24H9M16 32H9M16 40H9M55 24h-7M55 32h-7M55 40h-7"/></svg>',
+  book: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 16c-6-4-14-5-22-4v36c8-1 16 0 22 4 6-4 14-5 22-4V12c-8-1-16 0-22 4z"/><path d="M32 16v36"/></svg>',
+  berry: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 22c-11 0-18 8-17 18s9 17 17 17 16-7 17-17-6-18-17-18z"/><path d="M24 34h.01M32 30h.01M40 34h.01M28 42h.01M36 42h.01M32 50h.01"/><path d="M32 22c-3-6-9-9-15-8 1 6 6 9 15 8zM32 22c3-6 9-9 15-8-1 6-6 9-15 8z"/></svg>',
+  play: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="40" rx="6"/><path d="M27 23l13 9-13 9z"/></svg>',
+  disc: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="6"/><path d="M32 14a18 18 0 0 1 18 18"/></svg>',
   rocket: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6c9 7 13 17 12 30l-5 7H25l-5-7c-1-13 3-23 12-30z"/><circle cx="32" cy="25" r="5"/><path d="M20 34l-8 11 10-2"/><path d="M44 34l8 11-10-2"/><path d="M28 48l4 10 4-10"/></svg>',
   sun: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="currentColor"><path d="M11.2 22A24 24 0 0 1 52.8 22Z"/><rect x="9" y="25" width="46" height="4" rx="1"/><rect x="8" y="31" width="48" height="3" rx="1"/><rect x="8.6" y="36.5" width="46.8" height="2.2" rx="1"/><rect x="9.8" y="41" width="44.4" height="1.6" rx="0.8"/><g fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.55"><path d="M0 48h64M0 53h64M0 60h64"/><path d="M32 46v18M22 46l-12 18M42 46l12 18M12 46l-20 18M52 46l20 18"/></g></svg>',
   joystick: '<svg viewBox="0 0 64 64" width="100%" style="display:block" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="40" width="40" height="14" rx="4"/><path d="M32 40L28 20"/><circle cx="27" cy="14" r="6"/><circle cx="44" cy="47" r="2.5"/></svg>',
@@ -26,6 +44,8 @@ const ART = {
 };
 
 const DISC_CONIC = 'conic-gradient(from 30deg, #cfd4da, #f4f6f8, #b8bfc7, #eceff2, #c3c9d1, #f7f8fa, #cfd4da)';
+const DISC_DVD = 'conic-gradient(from 30deg, #d9c7a2, #f6ecd6, #c8a978, #f1e4c8, #cdb184, #f8f0de, #d9c7a2)';
+const DISC_BD = 'conic-gradient(from 30deg, #b9c3d8, #eef1f8, #8e9bba, #e3e8f3, #a3afcb, #f3f5fa, #b9c3d8)';
 const DISC_RAINBOW = 'conic-gradient(from 210deg, rgba(255,60,160,0.16), rgba(60,200,255,0.16), rgba(255,230,60,0.16), rgba(120,255,160,0.12), rgba(255,60,160,0.16))';
 
 function el(tag, style, html) {
@@ -59,9 +79,10 @@ function item(it) {
  * move: shutter (floppy), led (usb), label.
  */
 export function renderMedia(kind, design = {}, opts = {}) {
-  const k = DIMS[kind] ? kind : 'floppy';
-  const d = DIMS[k];
-  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea' }[k];
+  const variant = DIMS[kind] ? kind : 'floppy';
+  const k = driveOf(variant);
+  const d = DIMS[variant];
+  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea', zip: '#2a3550', sd: '#1d1f24' }[k];
   const paper = design.labelBg || '#fbf8ef';
   const lined = (design.lined ?? true) && k === 'floppy';
   const root = el('div', `position:relative;width:${d.w}px;height:${d.h}px;font-family:Inter,sans-serif;color:#1b1c1f`);
@@ -81,8 +102,28 @@ export function renderMedia(kind, design = {}, opts = {}) {
     root.appendChild(el('div', 'position:absolute;right:5%;bottom:2.5%;width:11px;height:11px;border-radius:1px;background:rgba(0,0,0,0.5)'));
   }
   if (k === 'cd') {
-    root.appendChild(el('div', `position:absolute;inset:0;border-radius:50%;background:${DISC_CONIC};box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12)`));
+    const surface = variant === 'dvd' ? DISC_DVD : variant === 'bd' ? DISC_BD : DISC_CONIC;
+    root.appendChild(el('div', `position:absolute;inset:0;border-radius:50%;background:${surface};box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12)`));
     root.appendChild(el('div', `position:absolute;inset:0;border-radius:50%;background:${DISC_RAINBOW}`));
+  }
+  if (k === 'zip') {
+    // An Iomega-style cartridge: a thick shell, a sliding door on the leading edge, grip ribs
+    root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:10px 10px 14px 14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.1), inset 0 -12px 20px rgba(0,0,0,0.3), inset 0 10px 16px rgba(255,255,255,0.07)`));
+    const door = el('div', 'position:absolute;left:30%;top:0;width:40%;height:15%;border-radius:0 0 4px 4px;background:linear-gradient(180deg, #d9dde2, #9da3ab);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.15)');
+    root.appendChild(door);
+    parts.shutter = door;
+    root.appendChild(el('div', 'position:absolute;left:8%;right:8%;top:66%;height:24%;border-radius:6px;background:repeating-linear-gradient(90deg, rgba(0,0,0,0.22) 0 3px, rgba(255,255,255,0.05) 3px 9px)'));
+    root.appendChild(el('div', `position:absolute;left:8%;top:5%;font:700 13px/1 'Space Grotesk',sans-serif;letter-spacing:0.06em;color:rgba(255,255,255,0.75)`, 'Z'));
+    root.appendChild(el('div', 'position:absolute;right:7%;top:5%;width:12px;height:12px;border-radius:2px;background:rgba(0,0,0,0.45)'));
+  }
+  if (k === 'sd') {
+    // A card with its clipped corner, contacts on the leading edge and the lock slider
+    const shape = 'polygon(0 0, 80% 0, 100% 13%, 100% 100%, 0 100%)';
+    root.appendChild(el('div', `position:absolute;inset:0;background:${body};border-radius:6px;clip-path:${shape};box-shadow:inset 0 0 0 1px rgba(255,255,255,0.1), inset 0 -8px 12px rgba(0,0,0,0.3)`));
+    root.appendChild(el('div', 'position:absolute;left:8%;top:3%;width:66%;height:9%;background:repeating-linear-gradient(90deg, #d7b45a 0 9px, transparent 9px 13px);opacity:0.9;border-radius:1px'));
+    root.appendChild(el('div', 'position:absolute;left:-3px;top:34%;width:7px;height:18%;border-radius:2px;background:#e8e9ec;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.25)'));
+    root.appendChild(el('div', `position:absolute;right:9%;bottom:6%;font:700 15px/1 'Space Grotesk',sans-serif;font-style:italic;color:rgba(255,255,255,0.85)`, 'SD'));
+    root.appendChild(el('div', `position:absolute;left:9%;bottom:7%;font:600 8px/1 'JetBrains Mono',monospace;letter-spacing:0.08em;color:rgba(255,255,255,0.6)`, design.capacity || ''));
   }
   if (k === 'usb') {
     const plug = el('div', 'position:absolute;left:28px;top:222px;width:64px;height:64px;border-radius:2px 2px 4px 4px;background:linear-gradient(90deg, #9ea4ab 0%, #e3e6ea 45%, #b3b9c0 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.15)');
@@ -134,4 +175,9 @@ export function setLed(led, on) {
   if (!led) return;
   led.style.background = on ? '#7dffb0' : '#2a3b31';
   led.style.boxShadow = on ? '0 0 8px rgba(125,255,176,0.9)' : 'none';
+}
+
+/** The built-in label artwork as SVG markup, by name (Label Studio's palette). */
+export function artSvg(name) {
+  return ART[name] || '';
 }

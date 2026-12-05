@@ -1,0 +1,56 @@
+{
+  "id": "gopro",
+  "name": "GoPro card",
+  "base": "sd",
+  "priority": 10,
+  "accent": "#4fb4ff",
+  "caption": "Action camera footage",
+  "match": {
+    "files": [
+      "DCIM/100GOPRO"
+    ]
+  },
+  "label": {
+    "body": "#1d1f24",
+    "labelBg": "#1b9cfc",
+    "lined": false,
+    "items": [
+      {
+        "id": "a1",
+        "type": "art",
+        "art": "play",
+        "x": 34,
+        "y": 6,
+        "w": 32,
+        "color": "#ffffff"
+      },
+      {
+        "id": "t1",
+        "type": "text",
+        "text": "{vol}",
+        "font": "grotesk",
+        "weight": 700,
+        "size": 13,
+        "fitWidth": 96,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 60,
+        "w": 92,
+        "align": "center"
+      },
+      {
+        "id": "t2",
+        "type": "text",
+        "text": "FOOTAGE",
+        "font": "mono",
+        "size": 7,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 80,
+        "w": 92,
+        "align": "center",
+        "ls": "0.1em"
+      }
+    ]
+  }
+}

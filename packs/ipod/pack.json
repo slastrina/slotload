@@ -1,0 +1,56 @@
+{
+  "id": "ipod",
+  "name": "iPod",
+  "base": "usb",
+  "priority": 6,
+  "accent": "#d6d9df",
+  "caption": "Music library (disk mode)",
+  "match": {
+    "files": [
+      "iPod_Control"
+    ]
+  },
+  "label": {
+    "body": "#e8e8e4",
+    "labelBg": "#f4f5f7",
+    "lined": false,
+    "items": [
+      {
+        "id": "a1",
+        "type": "art",
+        "art": "note",
+        "x": 26,
+        "y": 6,
+        "w": 48,
+        "color": "#16181c"
+      },
+      {
+        "id": "t1",
+        "type": "text",
+        "text": "{vol}",
+        "font": "grotesk",
+        "weight": 700,
+        "size": 15,
+        "fitWidth": 84,
+        "color": "#16181c",
+        "x": 4,
+        "y": 52,
+        "w": 92,
+        "align": "center"
+      },
+      {
+        "id": "t2",
+        "type": "text",
+        "text": "DISK MODE",
+        "font": "mono",
+        "size": 8,
+        "color": "#16181c",
+        "x": 4,
+        "y": 72,
+        "w": 92,
+        "align": "center",
+        "ls": "0.1em"
+      }
+    ]
+  }
+}

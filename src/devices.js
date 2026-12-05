@@ -121,6 +121,44 @@ export const FLIGHT = {
     seated: T(361, 'scale(0.6)'),
     soundAt: 720,
   },
+  // A Zip cartridge goes in door first like a floppy, into a slightly lower, wider slot
+  zip: {
+    clipH: 672,
+    in: { duration: 1100, easing: 'cubic-bezier(.5,0,.4,1)', frames: [
+      { offset: 0, transform: P(0, 0, 1, 0) },
+      { offset: 0.5, transform: P(250, 0, 0.78, 180) },
+      { offset: 0.62, transform: P(250, 0, 0.78, 180) },
+      { offset: 1, transform: P(462, -30, 0.78, 180) },
+    ] },
+    out: { duration: 1100, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
+      { offset: 0, transform: P(462, -30, 0.78, 180), opacity: 1 },
+      { offset: 0.4, transform: P(250, 0, 0.78, 180), opacity: 1 },
+      { offset: 0.62, transform: P(214, 0, 0.82, 220), opacity: 1 },
+      { offset: 1, transform: P(90, 0, 0.88, 360), opacity: 0 },
+    ] },
+    shutterAt: 0.55,
+    soundAt: 840,
+  },
+  // An SD card drops contacts first into the reader and clicks home, a third left showing
+  sd: {
+    clipH: 716,
+    in: { duration: 950, easing: 'cubic-bezier(.5,0,.4,1)', frames: [
+      { offset: 0, transform: T(0, 'scale(1)') },
+      { offset: 0.55, transform: T(326, 'scale(.7)') },
+      { offset: 0.68, transform: T(326, 'scale(.7)') },
+      // pushed past the latch, then springs back to rest
+      { offset: 0.9, transform: T(420, 'scale(.7)') },
+      { offset: 1, transform: T(410, 'scale(.7)') },
+    ] },
+    out: { duration: 900, easing: 'cubic-bezier(.3,.6,.3,1)', frames: [
+      { offset: 0, transform: T(410, 'scale(.7)'), opacity: 1 },
+      { offset: 0.12, transform: T(420, 'scale(.7)'), opacity: 1 },
+      { offset: 0.42, transform: T(326, 'scale(.7)'), opacity: 1 },
+      { offset: 1, transform: T(150, 'scale(.78)'), opacity: 0 },
+    ] },
+    seated: T(410, 'scale(0.7)'),
+    soundAt: 820,
+  },
 };
 
 const ledBox = (x, y, label, w = 18, h = 7) => {
@@ -164,20 +202,53 @@ export function buildDevice(kind, media, hub = null) {
     // The disc seen through the window, spinning once clamped.
     const wellDisc = el('div', 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(0.9);opacity:0');
     const spin = el('div', 'will-change:transform');
-    spin.appendChild(renderMedia('cd', media.label).el);
+    spin.appendChild(renderMedia(media.kind, media.label).el);
     wellDisc.appendChild(spin);
     well.appendChild(wellDisc);
     well.appendChild(el('div', 'position:absolute;inset:0;background:linear-gradient(115deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 38%, rgba(255,255,255,0) 60%);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);border-radius:10px'));
     d.appendChild(well);
     const lcd = el('div', `position:absolute;left:26px;top:50px;width:88px;height:40px;border-radius:6px;background:#13201a;box-shadow:inset 0 1px 3px rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;font:600 14px/1 ${MONO};color:#5fae80;text-shadow:0 0 6px rgba(125,255,176,0.35)`, 'OPEN');
     d.appendChild(lcd);
-    d.appendChild(el('span', `position:absolute;left:28px;top:104px;font:500 9px/1 ${MONO};letter-spacing:0.14em;color:#9298a2`, 'SL-CD 52X SLOT'));
+    d.appendChild(el('span', `position:absolute;left:28px;top:104px;font:500 9px/1 ${MONO};letter-spacing:0.14em;color:#9298a2`, 'SL-BD 12X · DVD · CD SLOT'));
     const { box, led } = ledBox(432, 52, 'READ');
     d.appendChild(box);
     d.appendChild(el('div', 'position:absolute;left:432px;top:96px;width:72px;height:20px;border-radius:5px;background:#3b3e45;box-shadow:inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 0 #1b1c20;display:flex;align-items:center;justify-content:center;color:#a3a8b1',
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6l6 7H6z"/><path d="M6 18h12"/></svg>'));
     back.appendChild(d);
     Object.assign(parts, { body: d, led: new Led(led), lcd, wellDisc, spin });
+  }
+
+  if (kind === 'zip') {
+    // A desktop Zip drive: a rounded blue box, the wide slot up top, a round busy light
+    const d = el('div', 'position:absolute;left:420px;top:656px;width:440px;height:132px;border-radius:16px 16px 10px 10px;background:linear-gradient(180deg, #34456e 0%, #253352 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -2px 0 rgba(0,0,0,0.35), 0 24px 50px rgba(0,0,0,0.5)');
+    slot(94, 252, 6, 10).forEach((s) => d.appendChild(s));
+    const led = el('div', 'position:absolute;left:34px;top:70px;width:10px;height:10px;border-radius:50%');
+    d.appendChild(led);
+    d.appendChild(el('span', `position:absolute;left:30px;top:90px;font:600 9px/1 ${MONO};letter-spacing:0.12em;color:#9fb0d4`, 'BUSY'));
+    d.appendChild(el('div', `position:absolute;left:0;right:0;top:72px;text-align:center;font:700 15px/1 'Space Grotesk',sans-serif;letter-spacing:0.1em;color:#c9d4ee`, 'zip'));
+    d.appendChild(el('div', `position:absolute;left:0;right:0;top:96px;text-align:center;font:500 9px/1 ${MONO};letter-spacing:0.16em;color:#8c9abd`, 'SLOTLOAD Z-250 · 100 / 250 MB'));
+    const button = el('div', 'position:absolute;right:30px;top:74px;width:44px;height:16px;border-radius:8px;background:#1c2740;box-shadow:inset 0 1px 0 rgba(255,255,255,0.08), 0 2px 0 #141c2e');
+    d.appendChild(button);
+    back.appendChild(d);
+    Object.assign(parts, { body: d, led: new Led(led, { on: '#7dffb0', off: '#1b2a24', glow: 'rgba(125,255,176,0.9)', size: 10 }), button });
+  }
+
+  if (kind === 'sd') {
+    // A card reader: a small slab with the card slot along its top edge
+    const d = el('div', 'position:absolute;left:500px;top:706px;width:280px;height:98px;border-radius:12px 12px 0 0;background:linear-gradient(180deg, #2c2f35 0%, #1d1f23 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.1), 0 20px 40px rgba(0,0,0,0.5)');
+    d.appendChild(el('div', 'position:absolute;left:84px;top:6px;width:112px;height:10px;border-radius:3px;background:#060708;box-shadow:inset 0 2px 3px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.07)'));
+    d.appendChild(el('span', `position:absolute;left:22px;top:44px;font:600 9px/1 ${MONO};letter-spacing:0.16em;color:#9298a2`, 'SLOTLOAD CARD READER'));
+    d.appendChild(el('span', `position:absolute;left:22px;top:60px;font:500 9px/1 ${MONO};letter-spacing:0.12em;color:#6e747e`, 'SD · SDHC · SDXC'));
+    const led = el('div', 'position:absolute;right:24px;top:44px;width:8px;height:8px;border-radius:50%');
+    d.appendChild(led);
+    back.appendChild(d);
+    // The card once seated: above the reader, clipped to the slot
+    const seat = el('div', 'position:absolute;left:0;top:0;width:1280px;height:716px;overflow:hidden;opacity:0');
+    const holder = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.sd.seated}`);
+    holder.appendChild(renderMedia('sd', media.label).el);
+    seat.appendChild(holder);
+    back.appendChild(seat);
+    Object.assign(parts, { body: d, seat, led: new Led(led, { on: '#7fe3ff', off: '#24323a', glow: 'rgba(127,227,255,0.9)', size: 8 }) });
   }
 
   if (kind === 'usb') {

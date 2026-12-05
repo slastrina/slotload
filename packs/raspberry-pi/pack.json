@@ -1,0 +1,57 @@
+{
+  "id": "raspberry-pi",
+  "name": "Raspberry Pi boot card",
+  "base": "sd",
+  "priority": 5,
+  "accent": "#ff4f7a",
+  "caption": "Boot partition (config.txt, cmdline.txt)",
+  "match": {
+    "files": [
+      "config.txt",
+      "cmdline.txt"
+    ]
+  },
+  "label": {
+    "body": "#1d1f24",
+    "labelBg": "#c51a4a",
+    "lined": false,
+    "items": [
+      {
+        "id": "a1",
+        "type": "art",
+        "art": "berry",
+        "x": 34,
+        "y": 6,
+        "w": 32,
+        "color": "#ffffff"
+      },
+      {
+        "id": "t1",
+        "type": "text",
+        "text": "{vol}",
+        "font": "grotesk",
+        "weight": 700,
+        "size": 13,
+        "fitWidth": 96,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 60,
+        "w": 92,
+        "align": "center"
+      },
+      {
+        "id": "t2",
+        "type": "text",
+        "text": "BOOT",
+        "font": "mono",
+        "size": 7,
+        "color": "#ffffff",
+        "x": 4,
+        "y": 80,
+        "w": 92,
+        "align": "center",
+        "ls": "0.1em"
+      }
+    ]
+  }
+}

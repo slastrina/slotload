@@ -2,7 +2,7 @@
 // event the Rust side sends, one at a time, and shows the card that follows (Run?, files, UMD
 // details). The window is click-through except while a card is up.
 
-import { renderMedia } from './shared/media.js';
+import { driveOf, renderMedia } from './shared/media.js';
 import { Synth } from './shared/sound.js';
 import { play, springFrames, sleep, Token, Spinner, Jitter, lerp, reduced } from './shared/motion.js';
 import { buildDevice, FLIGHT, usbFlight } from './devices.js';
@@ -68,7 +68,9 @@ function pill(cls, html, top) {
 class Scene {
   constructor(media, hub = null) {
     this.media = media;
-    this.kind = media.kind;
+    // The drive it plays in (a DVD or Blu-ray uses the CD drive) and what it is
+    this.variant = media.kind;
+    this.kind = driveOf(media.kind);
     // A USB stick flies to its own port in the hub
     this.cfg = this.kind === 'usb' ? usbFlight(hub) : FLIGHT[this.kind];
     this.token = new Token();
@@ -80,7 +82,7 @@ class Scene {
     this.clip = el('div', `position:absolute;left:0;top:0;width:1280px;height:${this.cfg.clipH}px;overflow:hidden;z-index:14;pointer-events:none`);
     this.flightBox = el('div');
     this.flightBox.className = 'flight';
-    this.drawn = renderMedia(this.kind, media.label);
+    this.drawn = renderMedia(this.variant, { ...media.label, capacity: media.capacity });
     this.flightBox.appendChild(this.drawn.el);
     this.clip.appendChild(this.flightBox);
     stage.append(this.back, this.front, this.clip);
@@ -133,8 +135,10 @@ class Scene {
       if (k === 'usb') synth.usbIn();
       if (k === 'cd') synth.cdPull();
       if (k === 'umd') synth.umdIn();
+      if (k === 'zip') synth.zipInsert();
+      if (k === 'sd') synth.cardIn();
     }, c.soundAt);
-    if (k === 'floppy' && this.drawn.parts.shutter) {
+    if ((k === 'floppy' || k === 'zip') && this.drawn.parts.shutter) {
       play(this.drawn.parts.shutter, [{ transform: 'translateX(0)' }, { transform: 'translateX(-30px)' }], { duration: 260, delay: c.in.duration * c.shutterAt, easing: 'cubic-bezier(.3,.7,.2,1)' });
     }
     await fly;
@@ -153,7 +157,7 @@ class Scene {
     if (p.wellDisc) play(p.wellDisc, [{ opacity: 0 }, { opacity: 0.85 }], { duration: 300 });
     // The flying copy hands over to the drive's own seated copy. Hide it at the clip, since the
     // flight animations hold their last frame (opacity included) on the box itself.
-    if (this.kind === 'usb' || this.kind === 'umd') this.clip.style.visibility = 'hidden';
+    if (this.kind === 'usb' || this.kind === 'umd' || this.kind === 'sd') this.clip.style.visibility = 'hidden';
   }
 
   unseat() {
@@ -191,15 +195,28 @@ class Scene {
       }, 85);
       timers.push(iv);
     } else if (k === 'cd') {
+      // Each format spins up to its own top speed and reads its own table of contents
+      const fmt = { cd: ['8x', '24x', '52x', 'table of contents'], dvd: ['2x', '8x', '16x', 'disc structure'], bd: ['2x', '6x', '12x', 'BDMV index'] }[this.variant] || ['8x', '24x', '52x', 'table of contents'];
       dur = 2600;
       synth.cdClamp();
       later(250, () => synth.cdSpin(2.3));
       this.spinner.set(225, 2.5);
-      p.lcd.textContent = '8x';
-      say('Spinning up · 8x');
+      p.lcd.textContent = fmt[0];
+      say(`Spinning up · ${fmt[0]}`);
       p.led.activity(0.5);
-      later(900, () => { this.spinner.set(720, 2); p.lcd.textContent = '24x'; say('Spinning up · 24x'); });
-      later(1700, () => { this.spinner.set(2571, 1.8); p.lcd.textContent = '52x'; say('52x · reading table of contents'); this.jitter.start(0.5); p.led.activity(0.9); });
+      later(900, () => { this.spinner.set(720, 2); p.lcd.textContent = fmt[1]; say(`Spinning up · ${fmt[1]}`); });
+      later(1700, () => { this.spinner.set(2571, 1.8); p.lcd.textContent = fmt[2]; say(`${fmt[2]} · reading ${fmt[3]}`); this.jitter.start(0.5); p.led.activity(0.9); });
+    } else if (k === 'zip') {
+      dur = 2000;
+      synth.floppySeek(1.6);
+      p.led.activity(0.8);
+      this.jitter.start(0.4);
+      say(`Spinning up · ${m.vol}`);
+      later(700, () => say(`Reading ${m.vol} · ${m.size > 150 * 1024 * 1024 ? 'Zip 250' : 'Zip 100'}`));
+    } else if (k === 'sd') {
+      dur = 1400;
+      say(`Mounting ${m.vol}${m.fs ? ' · ' + m.fs : ''}`);
+      p.led.activity(0.9);
     } else if (k === 'umd') {
       dur = 2800;
       this.door(false);
@@ -584,8 +601,9 @@ function onInsert({ media, pack, hub, sound, askBeforeLaunch }, demo = false) {
   enqueue(async () => {
     configure({ sound: sound && media.insertSound !== false });
     const opts = { askBeforeLaunch, demo };
-    if (pack && !FLIGHT[media.kind]) return runPack({ stage, media, pack, synth, opts, dimTo, showCard, filesCard, invoke });
-    if (pack?.base && FLIGHT[pack.base]) media = { ...media, kind: pack.base };
+    // A pack on a built-in drive plays its choreography; any other pack draws its own
+    if (pack?.base && FLIGHT[driveOf(pack.base)]) media = { ...media, kind: pack.base };
+    else if (pack && !FLIGHT[driveOf(media.kind)]) return runPack({ stage, media, pack, synth, opts, dimTo, showCard, filesCard, invoke });
     return insertSeq(media, opts, hub);
   }, !demo && media.mount ? { insert: media.mount } : null);
 }
@@ -606,8 +624,9 @@ function onEject({ media, pack, hub, sound }) {
   }
   enqueue(async () => {
     configure({ sound: sound && media.insertSound !== false });
-    if (pack && !FLIGHT[media.kind]) return runPack({ stage, media, pack, synth, opts: { eject: true }, dimTo, showCard, filesCard, invoke });
-    if (pack?.base && FLIGHT[pack.base]) media = { ...media, kind: pack.base };
+    // A pack on a built-in drive plays its choreography; any other pack draws its own
+    if (pack?.base && FLIGHT[driveOf(pack.base)]) media = { ...media, kind: pack.base };
+    else if (pack && !FLIGHT[driveOf(media.kind)]) return runPack({ stage, media, pack, synth, opts: { eject: true }, dimTo, showCard, filesCard, invoke });
     return ejectSeq(media, hub);
   });
 }
