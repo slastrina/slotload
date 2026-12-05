@@ -205,6 +205,8 @@ export function renderMedia(kind, design = {}, opts = {}) {
     parts.disc.appendChild(el('div', `position:absolute;left:${d.lb.l}%;top:${d.lb.t}%;width:${d.lb.w}%;height:${d.lb.h}%;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.16);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.2);background:linear-gradient(150deg, rgba(255,255,255,0.18), rgba(255,255,255,0) 45%);pointer-events:none`));
     const hub = el('div', 'position:absolute;left:73px;top:64px;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 45% 40%, rgba(255,255,255,0.98), rgba(236,238,241,0.94));box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.18);pointer-events:none');
     hub.appendChild(el('div', 'position:absolute;left:13px;top:13px;width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(0,0,0,0.07)'));
+    // the IOKIG wordmark printed on the hub
+    hub.appendChild(el('div', 'position:absolute;left:0;right:0;top:31px;text-align:center;font:800 9.5px/1 Inter, sans-serif;letter-spacing:0.14em;text-indent:0.14em;color:#211f1c', 'IOKIG'));
     parts.disc.appendChild(hub);
   }
   if (k === 'cd') {
