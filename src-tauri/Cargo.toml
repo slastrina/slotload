@@ -1,6 +1,6 @@
 [package]
 name = "slotload"
-version = "0.1.0"
+version = "0.1.1"
 description = "Insert media, watch it load"
 edition = "2021"
 license = "MIT"
