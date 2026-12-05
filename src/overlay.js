@@ -71,6 +71,9 @@ class Scene {
     // The drive it plays in (a DVD or Blu-ray uses the CD drive) and what it is
     this.variant = media.kind;
     this.kind = driveOf(media.kind);
+    // A stick with no port of its own (a demo, a pack preview) takes port 1, not the gap
+    // between ports 2 and 3
+    if (this.kind === 'usb' && hub?.port == null) hub = { port: 0, others: [] };
     // A USB stick flies to its own port in the hub
     this.cfg = this.kind === 'usb' ? usbFlight(hub) : FLIGHT[this.kind];
     this.token = new Token();
