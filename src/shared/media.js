@@ -201,13 +201,14 @@ export function renderMedia(kind, design = {}, opts = {}) {
     root.appendChild(el('div', 'position:absolute;left:34%;bottom:4%;width:32%;height:1.2%;border-radius:999px;background:rgba(255,255,255,0.75);pointer-events:none'));
   }
   if (k === 'umd') {
-    // the clear rim at the label's edge and the frosted hub in the middle, turning with the disc
+    // the clear rim at the label's edge (on the disc), and the case's frosted hub over the middle
     parts.disc.appendChild(el('div', `position:absolute;left:${d.lb.l}%;top:${d.lb.t}%;width:${d.lb.w}%;height:${d.lb.h}%;box-sizing:border-box;border-radius:50%;border:1px solid rgba(0,0,0,0.16);box-shadow:inset 0 0 0 2px rgba(255,255,255,0.2);background:linear-gradient(150deg, rgba(255,255,255,0.18), rgba(255,255,255,0) 45%);pointer-events:none`));
     const hub = el('div', 'position:absolute;left:73px;top:64px;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 45% 40%, rgba(255,255,255,0.98), rgba(236,238,241,0.94));box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5), 0 1px 3px rgba(0,0,0,0.18);pointer-events:none');
     hub.appendChild(el('div', 'position:absolute;left:13px;top:13px;width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(0,0,0,0.07)'));
-    // the IOKIG wordmark printed on the hub
+    // the IOKIG wordmark on the hub. The hub is part of the case, so it stays still while the
+    // disc (and its label) turns round underneath it
     hub.appendChild(el('div', 'position:absolute;left:0;right:0;top:31px;text-align:center;font:800 9.5px/1 Inter, sans-serif;letter-spacing:0.14em;text-indent:0.14em;color:#211f1c', 'IOKIG'));
-    parts.disc.appendChild(hub);
+    root.appendChild(hub);
   }
   if (k === 'cd') {
     const hub = el('div', 'position:absolute;left:98px;top:98px;width:104px;height:104px;border-radius:50%;background:rgba(226,231,236,0.5);box-shadow:inset 0 0 0 1px rgba(0,0,0,0.14), 0 0 0 1px rgba(255,255,255,0.35);pointer-events:none');
