@@ -36,15 +36,18 @@ struct State {
     focus: Mutex<focus::Status>,
     /// What's mounted now and was shown, by mount point
     current: Mutex<BTreeMap<String, Media>>,
+    /// USB hub ports in use: mount point -> port (0-based), lowest free port first
+    ports: Mutex<BTreeMap<String, usize>>,
 }
 
 /// The design's sample media, offered under "Try an animation".
-const DEMOS: [(&str, &str); 5] = [
+const DEMOS: [(&str, &str); 6] = [
     ("starfall", "Starfall (floppy, launches a game)"),
     ("neon", "Neon Drive (CD, game + soundtrack)"),
     ("workbench", "Workbench (USB, opens dev tools)"),
     ("lumen", "Lumen Racer (UMD, mounts as USB)"),
     ("blank", "Untitled disk (floppy, no label)"),
+    ("hub", "USB hub (four sticks in, then out)"),
 ];
 
 fn now_secs() -> u64 {
@@ -143,6 +146,40 @@ fn play(app: &AppHandle, event: &str, payload: serde_json::Value) {
 
 // ------------------------------------------------------------------- media
 
+/// Plays in the USB hub: plain USB drives and packs built on the USB drive.
+fn uses_hub(st: &State, m: &Media) -> bool {
+    if m.kind == "usb" {
+        return true;
+    }
+    let packs = st.packs.lock().unwrap();
+    m.pack.as_ref().and_then(|id| packs.iter().find(|p| &p.id == id)).and_then(|p| p.manifest.get("base")).and_then(|b| b.as_str()) == Some("usb")
+}
+
+fn take_port(st: &State, m: &Media) {
+    if !uses_hub(st, m) {
+        return;
+    }
+    let mut ports = st.ports.lock().unwrap();
+    if ports.contains_key(&m.mount) {
+        return;
+    }
+    let port = (0..).find(|p| !ports.values().any(|q| q == p)).unwrap_or(0);
+    ports.insert(m.mount.clone(), port);
+}
+
+/// The hub as `mount` sees it: its port and every other stick plugged in, with their labels.
+fn hub_for(st: &State, mount: &str) -> serde_json::Value {
+    let ports = st.ports.lock().unwrap();
+    let Some(&port) = ports.get(mount) else { return serde_json::Value::Null };
+    let current = st.current.lock().unwrap();
+    let others: Vec<_> = ports
+        .iter()
+        .filter(|(m, _)| m.as_str() != mount)
+        .filter_map(|(m, p)| current.get(m).map(|c| json!({ "port": p, "vol": c.vol, "label": c.label })))
+        .collect();
+    json!({ "port": port, "others": others })
+}
+
 fn arrived(app: &AppHandle, v: volumes::Volume) {
     let st = app.state::<State>();
     let m = {
@@ -156,8 +193,10 @@ fn arrived(app: &AppHandle, v: volumes::Volume) {
         s.save(&st.settings_path);
     }
     st.current.lock().unwrap().insert(m.mount.clone(), m.clone());
+    take_port(&st, &m);
+    let hub = hub_for(&st, &m.mount);
     refresh_tray(app);
-    play(app, "slot://insert", json!({ "media": m, "pack": pack }));
+    play(app, "slot://insert", json!({ "media": m, "pack": pack, "hub": hub }));
 }
 
 /// A volume that was mounted before Slotload started: remembered (so ejecting it animates and
@@ -168,17 +207,22 @@ fn present(app: &AppHandle, v: volumes::Volume) {
         let packs = st.packs.lock().unwrap();
         media::finish(media::classify(&v, &packs))
     };
-    st.current.lock().unwrap().insert(m.mount.clone(), m);
+    st.current.lock().unwrap().insert(m.mount.clone(), m.clone());
+    take_port(&st, &m);
     refresh_tray(app);
 }
 
 fn left(app: &AppHandle, v: volumes::Volume) {
     let st = app.state::<State>();
-    let m = st.current.lock().unwrap().remove(&v.mount.to_string_lossy().to_string());
+    let mount = v.mount.to_string_lossy().to_string();
+    // The hub as it was, with this stick still in its port, then free the port.
+    let hub = hub_for(&st, &mount);
+    st.ports.lock().unwrap().remove(&mount);
+    let m = st.current.lock().unwrap().remove(&mount);
     refresh_tray(app);
     if let Some(m) = m {
         let pack = m.pack.as_ref().and_then(|id| st.packs.lock().unwrap().iter().find(|p| &p.id == id).map(|p| p.manifest.clone()));
-        play(app, "slot://eject", json!({ "media": m, "pack": pack }));
+        play(app, "slot://eject", json!({ "media": m, "pack": pack, "hub": hub }));
     }
 }
 
@@ -349,8 +393,9 @@ fn menu_event(app: &AppHandle, id: &str) {
                 if let Some(m) = m {
                     let pack = m.pack.as_ref().and_then(|pid| st.packs.lock().unwrap().iter().find(|p| &p.id == pid).map(|p| p.manifest.clone()));
                     let s = st.settings.lock().unwrap().clone();
+                    let hub = hub_for(&st, mount);
                     show_overlay(app);
-                    let _ = app.emit_to("overlay", "slot://insert", json!({ "media": m, "pack": pack, "sound": s.sound, "askBeforeLaunch": s.ask_before_launch }));
+                    let _ = app.emit_to("overlay", "slot://insert", json!({ "media": m, "pack": pack, "hub": hub, "sound": s.sound, "askBeforeLaunch": s.ask_before_launch }));
                 }
             } else if let Some(mount) = id.strip_prefix("open:") {
                 let _ = open_volume(mount.into());
@@ -410,6 +455,7 @@ pub fn run() {
                 bundled_packs,
                 focus: Mutex::new(focus::Status::default()),
                 current: Mutex::new(BTreeMap::new()),
+                ports: Mutex::new(BTreeMap::new()),
             });
 
             create_overlay(app.handle())?;

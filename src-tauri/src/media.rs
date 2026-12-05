@@ -288,12 +288,28 @@ fn apply_umd(m: &mut Media, meta: Value) {
 
 // ------------------------------------------------------------------ helpers
 
+/// Stick colours for unlabelled USB drives, picked by name so a drive keeps its colour and
+/// several in the hub look different.
+const STICKS: [&str; 6] = ["#3a6df0", "#f06a2a", "#2fbf71", "#7c4dff", "#1f2329", "#e8b31e"];
+
+fn name_hash(s: &str) -> usize {
+    s.bytes().fold(5381usize, |h, b| h.wrapping_mul(33) ^ b as usize)
+}
+
+/// Font size that fits `text` across a label `width_px` wide (roughly 0.62em per glyph for
+/// Space Grotesk bold capitals), between `min` and `max`.
+fn fit_size(text: &str, width_px: f64, max: f64, min: f64) -> f64 {
+    let n = text.chars().count().max(1) as f64;
+    (width_px / (n * 0.62)).clamp(min, max).floor()
+}
+
 fn default_label(m: &Media) -> Value {
+    let stick = STICKS[name_hash(&m.vol) % STICKS.len()];
     let (body, bg, color) = match m.kind.as_str() {
         "floppy" => ("#2b2c30", "#f1efe8", "#2b2b2b"),
         "cd" => ("#c9ced4", "#f4f5f7", "#1b1c1f"),
         "umd" => ("#e6e7ea", "#0d1b2a", "#e8f4ff"),
-        _ => ("#3a6df0", "#ffffff", "#16181c"),
+        _ => (stick, "#ffffff", "#16181c"),
     };
     let font = if m.kind == "floppy" { "marker" } else { "grotesk" };
     let (x, y, w, align) = match m.kind.as_str() {
@@ -301,9 +317,15 @@ fn default_label(m: &Media) -> Value {
         "usb" => (4, 40, 92, "center"),
         _ => (10, 66, 80, "center"),
     };
+    // The disk's own name is the label: shrink long names to fit (the USB label is ~84px wide)
+    let size = match m.kind.as_str() {
+        "usb" => fit_size(&m.vol, 84.0, 15.0, 8.0),
+        "floppy" => fit_size(&m.vol, 150.0, 20.0, 10.0),
+        _ => fit_size(&m.vol, 190.0, 20.0, 10.0),
+    };
     json!({
         "body": body, "labelBg": bg, "lined": m.kind == "floppy",
-        "items": [ { "id": "t1", "type": "text", "text": m.vol, "font": font, "weight": 700, "size": if m.kind == "usb" { 15 } else { 20 }, "color": color, "x": x, "y": y, "w": w, "align": align, "rot": if m.kind == "floppy" { -3 } else { 0 } } ]
+        "items": [ { "id": "t1", "type": "text", "text": m.vol, "font": font, "weight": 700, "size": size, "color": color, "x": x, "y": y, "w": w, "align": align, "rot": if m.kind == "floppy" { -3 } else { 0 } } ]
     })
 }
 
@@ -382,6 +404,13 @@ mod tests {
         assert_eq!(classify(&vol(&d, "cd9660", 700_000_000), &[]).kind, "cd");
         assert_eq!(classify(&vol(&d, "msdos", 1_474_560), &[]).kind, "floppy");
         assert_eq!(classify(&vol(&d, "exfat", 32_000_000_000), &[]).kind, "usb");
+    }
+
+    #[test]
+    fn long_names_shrink_to_fit() {
+        assert_eq!(fit_size("USB", 84.0, 15.0, 8.0), 15.0);
+        assert!(fit_size("SAMSUNG_T7", 84.0, 15.0, 8.0) < 15.0);
+        assert_eq!(fit_size("A_VERY_LONG_VOLUME_NAME_INDEED", 84.0, 15.0, 8.0), 8.0);
     }
 
     #[test]

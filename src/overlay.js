@@ -5,7 +5,7 @@
 import { renderMedia } from './shared/media.js';
 import { Synth } from './shared/sound.js';
 import { play, springFrames, sleep, Token, Spinner, Jitter, lerp, reduced } from './shared/motion.js';
-import { buildDevice, FLIGHT } from './devices.js';
+import { buildDevice, FLIGHT, usbFlight } from './devices.js';
 import { SAMPLES } from './samples.js';
 import { runPack } from './packs.js';
 
@@ -66,12 +66,13 @@ function pill(cls, html, top) {
 
 /** One media's visit: its drive, its flying copy and its seated parts. */
 class Scene {
-  constructor(media) {
+  constructor(media, hub = null) {
     this.media = media;
     this.kind = media.kind;
-    this.cfg = FLIGHT[this.kind];
+    // A USB stick flies to its own port in the hub
+    this.cfg = this.kind === 'usb' ? usbFlight(hub) : FLIGHT[this.kind];
     this.token = new Token();
-    this.dev = buildDevice(this.kind, media);
+    this.dev = buildDevice(this.kind, media, hub);
     this.back = el('div', 'position:absolute;inset:0;z-index:12;pointer-events:none');
     this.front = el('div', 'position:absolute;inset:0;z-index:13;pointer-events:none');
     this.back.appendChild(this.dev.back);
@@ -217,6 +218,7 @@ class Scene {
     this.jitter?.stop();
     p.led?.steady(false);
     p.stickLed?.steady(true);
+    p.portLed?.steady(true);
     if (this.spinner) this.spinner.set(225, 1.2);
     if (p.lcd) p.lcd.textContent = 'READY';
   }
@@ -227,7 +229,9 @@ class Scene {
     this.dev.parts.led?.activity(0.7);
     if (this.spinner) this.spinner.set(0, 3);
     this.dev.parts.stickLed?.steady(false);
-    this.dev.parts.hubLed?.steady(false);
+    this.dev.parts.portLed?.steady(false);
+    // The hub stays lit while other sticks are still plugged in
+    if (!this.dev.parts.others) this.dev.parts.hubLed?.steady(false);
     if (k === 'umd') {
       await this.door(true);
       this.dev.parts.spindleBox.style.opacity = '0';
@@ -392,8 +396,8 @@ let scene = null;          // the visit on screen
 let cardCtl = null;        // its card, if one is up
 const ejecting = new Set(); // mounts we're ejecting ourselves (their removal event is expected)
 
-async function insertSeq(media, opts) {
-  const s = new Scene(media);
+async function insertSeq(media, opts, hub) {
+  const s = new Scene(media, hub);
   scene = s;
   await s.present();
   if (s.token.cancelled) return;
@@ -422,6 +426,7 @@ async function removed(s) {
 async function after(s, opts) {
   const m = s.media;
   let action;
+  if (opts.quick) { await s.sleep(500); return finish(s); }
   if (m.run && opts.askBeforeLaunch) {
     cardCtl = showCard(askCard(m));
     action = await cardCtl.done;
@@ -502,9 +507,9 @@ async function finish(s, alreadyDropped = false) {
 }
 
 /** A volume left without us ejecting it: show it coming out of its drive. */
-async function ejectSeq(media) {
+async function ejectSeq(media, hub) {
   if (media.mount && ejecting.delete(media.mount)) return;
-  const s = new Scene(media);
+  const s = new Scene(media, hub);
   scene = s;
   // Start settled: media seated, drive idle
   const c = s.cfg;
@@ -515,6 +520,7 @@ async function ejectSeq(media) {
   if (s.dev.parts.wellDisc) s.dev.parts.wellDisc.style.opacity = '0.85';
   s.dev.parts.stickLed?.steady(true);
   s.dev.parts.hubLed?.steady(true);
+  s.dev.parts.portLed?.steady(true);
   if (s.dev.parts.lcd) s.dev.parts.lcd.textContent = 'READY';
   s.spinner?.set(225, 50);
   dimTo(0.62);
@@ -552,17 +558,17 @@ function configure(opts) {
   synth.enabled = !!opts.sound;
 }
 
-function onInsert({ media, pack, sound, askBeforeLaunch }, demo = false) {
+function onInsert({ media, pack, hub, sound, askBeforeLaunch }, demo = false) {
   enqueue(async () => {
     configure({ sound: sound && media.insertSound !== false });
     const opts = { askBeforeLaunch, demo };
     if (pack && !FLIGHT[media.kind]) return runPack({ stage, media, pack, synth, opts, dimTo, showCard, filesCard, invoke });
     if (pack?.base && FLIGHT[pack.base]) media = { ...media, kind: pack.base };
-    return insertSeq(media, opts);
+    return insertSeq(media, opts, hub);
   }, !demo && media.mount ? { insert: media.mount } : null);
 }
 
-function onEject({ media, pack, sound }) {
+function onEject({ media, pack, hub, sound }) {
   // The media on screen is being removed (Finder, the drive's own button, pulled out):
   // cut its card short, or end its insert early, and show it coming out.
   if (scene && scene.media.mount && scene.media.mount === media.mount && !ejecting.has(media.mount)) {
@@ -580,14 +586,45 @@ function onEject({ media, pack, sound }) {
     configure({ sound: sound && media.insertSound !== false });
     if (pack && !FLIGHT[media.kind]) return runPack({ stage, media, pack, synth, opts: { eject: true }, dimTo, showCard, filesCard, invoke });
     if (pack?.base && FLIGHT[pack.base]) media = { ...media, kind: pack.base };
-    return ejectSeq(media);
+    return ejectSeq(media, hub);
   });
+}
+
+/**
+ * The hub demo: four unlabelled sticks (so each shows its own volume name) fill the ports one
+ * by one, then come out in a different order, each from its own port.
+ */
+const HUB_STICKS = ['SANDISK', 'BACKUPS', 'PHOTOS_2024', 'KINGSTON'];
+const STICK_COLOURS = ['#3a6df0', '#f06a2a', '#2fbf71', '#7c4dff'];
+function demoStick(vol, i) {
+  const size = Math.floor(Math.max(8, Math.min(15, 84 / (vol.length * 0.62))));
+  return {
+    kind: 'usb', vol, kindLabel: 'USB drive', app: '', run: '', accent: '#ffb547', mount: '', files: [], fs: 'exfat',
+    caption: 'No label, showing its volume name',
+    label: { body: STICK_COLOURS[i], labelBg: '#ffffff', lined: false, items: [{ id: 't1', type: 'text', text: vol, font: 'grotesk', weight: 700, size, color: '#16181c', x: 4, y: 40, w: 92, align: 'center' }] },
+  };
+}
+function hubDemo({ sound }) {
+  const sticks = HUB_STICKS.map(demoStick);
+  const hubOf = (port, plugged) => ({ port, others: plugged.filter((p) => p !== port).map((p) => ({ port: p, vol: sticks[p].vol, label: sticks[p].label })) });
+  const plugged = [];
+  for (let i = 0; i < sticks.length; i++) {
+    const hub = hubOf(i, [...plugged, i]);
+    plugged.push(i);
+    enqueue(async () => { configure({ sound }); return insertSeq(sticks[i], { demo: true, quick: true }, hub); });
+  }
+  for (const i of [1, 3, 0, 2]) {
+    const hub = hubOf(i, plugged.slice());
+    plugged.splice(plugged.indexOf(i), 1);
+    enqueue(async () => { configure({ sound }); return ejectSeq(sticks[i], hub); });
+  }
 }
 
 if (tauri) {
   tauri.event.listen('slot://insert', (e) => onInsert(e.payload));
   tauri.event.listen('slot://eject', (e) => onEject(e.payload));
   tauri.event.listen('slot://demo', (e) => {
+    if (e.payload.id === 'hub') return hubDemo(e.payload);
     const m = SAMPLES[e.payload.id];
     if (m) onInsert({ media: { files: [], mount: '', insertSound: true, ...m }, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
   });

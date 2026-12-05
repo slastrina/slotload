@@ -20,6 +20,38 @@ const P = (y, rx, s, r) => `translate(-50%,-50%) translateY(${y}px) perspective(
  * Per kind: how long the slot clips the flying media (its top edge is the slot), the flight
  * in/out keyframes, and where the media rests once seated.
  */
+/** Puts a flight transform `dx` px to the side (the stage's media transforms all start with
+ *  translate(-50%,-50%)). */
+export function shift(tf, dx) {
+  return dx ? tf.replace('translate(-50%,-50%)', `translate(-50%,-50%) translateX(${dx}px)`) : tf;
+}
+
+/** Hub geometry for `n` sticks: at least four ports, 86px apart, centred on the stage. */
+export function hubLayout(n) {
+  const ports = Math.max(4, n);
+  const width = ports * 86 + 36;
+  const left = 640 - width / 2;
+  return { ports, width, left, center: (i) => left + 61 + i * 86 };
+}
+
+/**
+ * The USB flight for a stick headed to `port`: the same path as the design's, drifting over to
+ * the port in the first half (while it lines up) and straight in from there.
+ */
+export function usbFlight(hub) {
+  if (hub?.port == null) return FLIGHT.usb;
+  const n = Math.max(hub.port, ...(hub.others || []).map((o) => o.port)) + 1;
+  const dx = hubLayout(n).center(hub.port) - 640;
+  const f = FLIGHT.usb;
+  const ease = (t) => t * t * (3 - 2 * t);
+  return {
+    ...f,
+    in: { ...f.in, frames: f.in.frames.map((k) => ({ ...k, transform: shift(k.transform, Math.round(dx * ease(Math.min(1, k.offset / 0.5)))) })) },
+    out: { ...f.out, frames: f.out.frames.map((k) => ({ ...k, transform: shift(k.transform, dx) })) },
+    seated: shift(f.seated, dx),
+  };
+}
+
 export const FLIGHT = {
   floppy: {
     clipH: 676,
@@ -108,7 +140,7 @@ const slot = (x, w, y = 4, r = 9) => [
  * Builds a drive. Returns { back, front, parts } where back sits under the flying media and
  * front (the UMD door) over it.
  */
-export function buildDevice(kind, media) {
+export function buildDevice(kind, media, hub = null) {
   const back = el('div', 'position:absolute;inset:0;pointer-events:none');
   const front = el('div', 'position:absolute;inset:0;pointer-events:none');
   const parts = {};
@@ -149,21 +181,45 @@ export function buildDevice(kind, media) {
   }
 
   if (kind === 'usb') {
-    const d = el('div', 'position:absolute;left:490px;top:700px;width:300px;height:104px;border-radius:12px 12px 0 0;background:linear-gradient(180deg, #cdd1d6 0%, #9fa4ab 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.4), 0 20px 40px rgba(0,0,0,0.5)');
+    // A hub with a numbered port per stick (four, or more if more are plugged in). The other
+    // sticks already plugged in sit in their ports with their own labels; this one gets its own.
+    const port = hub?.port ?? null;
+    const others = hub?.others || [];
+    const L = hubLayout(Math.max(port ?? 0, ...others.map((o) => o.port)) + 1);
+    const d = el('div', `position:absolute;left:${L.left}px;top:700px;width:${L.width}px;height:104px;border-radius:12px 12px 0 0;background:linear-gradient(180deg, #cdd1d6 0%, #9fa4ab 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.4), 0 20px 40px rgba(0,0,0,0.5)`);
     d.appendChild(el('div', 'position:absolute;left:0;right:0;top:0;height:16px;border-radius:12px 12px 0 0;background:#e4e7ea;border-bottom:1px solid #9aa0a7'));
-    [40, 126, 212].forEach((x) => d.appendChild(el('div', `position:absolute;left:${x}px;top:4px;width:48px;height:8px;border-radius:2px;background:#141619;overflow:hidden`, '<div style="height:3px;background:#2f6fed"></div>')));
-    d.appendChild(el('span', `position:absolute;left:20px;top:44px;font:600 9px/1 ${MONO};letter-spacing:0.16em;color:#33373e`, 'SLOTLOAD HUB'));
-    const hubLed = el('div', 'position:absolute;right:20px;top:44px;width:7px;height:7px;border-radius:50%;background:#56606b');
+    const portLeds = [];
+    for (let i = 0; i < L.ports; i++) {
+      const cx = L.center(i) - L.left;
+      d.appendChild(el('div', `position:absolute;left:${cx - 24}px;top:4px;width:48px;height:8px;border-radius:2px;background:#141619;overflow:hidden`, '<div style="height:3px;background:#2f6fed"></div>'));
+      d.appendChild(el('span', `position:absolute;left:${cx - 12}px;top:22px;font:600 9px/1 ${MONO};color:#4a4f57`, String(i + 1)));
+      const pl = el('div', `position:absolute;left:${cx + 2}px;top:23px;width:5px;height:5px;border-radius:50%;background:#56606b`);
+      d.appendChild(pl);
+      portLeds.push(new Led(pl, { on: '#7dffb0', off: '#56606b', glow: 'rgba(125,255,176,0.8)', size: 6 }));
+    }
+    d.appendChild(el('span', `position:absolute;left:20px;top:48px;font:600 9px/1 ${MONO};letter-spacing:0.16em;color:#33373e`, 'SLOTLOAD HUB'));
+    const hubLed = el('div', 'position:absolute;right:20px;top:48px;width:7px;height:7px;border-radius:50%;background:#56606b');
     d.appendChild(hubLed);
     back.appendChild(d);
-    // The stick once seated, drawn above the hub but clipped to the port.
+    const hubLedC = new Led(hubLed, { on: '#7dffb0', off: '#56606b', glow: 'rgba(125,255,176,0.8)', size: 8 });
+    // Sticks are drawn above the hub but clipped to the ports.
+    const plugged = el('div', 'position:absolute;left:0;top:0;width:1280px;height:708px;overflow:hidden');
+    for (const o of others) {
+      const h = el('div', `position:absolute;left:640px;top:330px;transform:${shift(FLIGHT.usb.seated, L.center(o.port) - 640)}`);
+      h.appendChild(renderMedia('usb', o.label, { led: true }).el);
+      plugged.appendChild(h);
+      portLeds[o.port]?.steady(true);
+    }
+    back.appendChild(plugged);
+    if (others.length) hubLedC.steady(true);
+    // This stick once seated
     const seat = el('div', 'position:absolute;left:0;top:0;width:1280px;height:708px;overflow:hidden;opacity:0');
-    const holder = el('div', `position:absolute;left:640px;top:330px;transform:${FLIGHT.usb.seated}`);
+    const holder = el('div', `position:absolute;left:640px;top:330px;transform:${shift(FLIGHT.usb.seated, port == null ? 0 : L.center(port) - 640)}`);
     const stick = renderMedia('usb', media.label);
     holder.appendChild(stick.el);
     seat.appendChild(holder);
     back.appendChild(seat);
-    Object.assign(parts, { body: d, hubLed: new Led(hubLed, { on: '#7dffb0', off: '#56606b', glow: 'rgba(125,255,176,0.8)', size: 8 }), seat, stickLed: new Led(stick.parts.led, { on: '#7dffb0', off: '#2a3b31', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
+    Object.assign(parts, { body: d, hubLed: hubLedC, others: others.length, portLed: port == null ? null : portLeds[port], seat, stickLed: new Led(stick.parts.led, { on: '#7dffb0', off: '#2a3b31', glow: 'rgba(125,255,176,0.9)', size: 8 }) });
   }
 
   if (kind === 'umd') {
