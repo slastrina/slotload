@@ -59,6 +59,8 @@ pub struct Media {
     pub device_id: String,
     /// What's on it, where it has an "Open with" app: "audio-cd", "dvd-video", "bd-video", "photos"
     pub content: Option<String>,
+    /// A file or app on the drive the label opens when it goes in (relative to the root)
+    pub open_file: Option<String>,
     /// The app it opens in ("Music", "VLC"), and whether straight after the insert (set by the app)
     pub open_with: Option<String>,
     pub auto_open: bool,
@@ -101,6 +103,7 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
         fs: v.fs.clone(),
         device_id: v.device_id(),
         content: crate::openwith::content(&v.fs, Path::new(&v.mount)).map(str::to_string),
+        open_file: None,
         open_with: None,
         auto_open: false,
         volume: Some(v.clone()),
@@ -281,6 +284,15 @@ fn apply_manifest(m: &mut Media, man: &Value, root: &Path) {
         }
     }
 
+    // "Open a file or app on the drive": a path inside the drive, never outside it
+    if let Some(p) = man.get("open").and_then(Value::as_str).map(|p| p.trim().trim_start_matches(['/', '\\']).replace('\\', "/")) {
+        if !p.is_empty() && !p.split('/').any(|c| c == "..") && root.join(&p).exists() {
+            if m.app.is_empty() {
+                m.app = Path::new(&p).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            }
+            m.open_file = Some(p);
+        }
+    }
     if let Some(launch) = man.get("launch").filter(|l| l.is_object()) {
         let os = if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" };
         m.run = launch.get(os).or_else(|| launch.get("default")).and_then(Value::as_str).unwrap_or("").to_string();

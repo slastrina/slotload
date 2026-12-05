@@ -64,6 +64,21 @@ dialog::backdrop { background: rgba(6,7,9,0.6); }
 dialog h2 { margin: 0 0 8px; font: 700 19px 'Space Grotesk', sans-serif; }
 dialog p { margin: 0 0 12px; color: #c9cdd4; font-size: 13px; }
 dialog .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+/* The print sheet: copies of the label at the real sticker size, with cut lines */
+#print-sheet { display: none; }
+@media print {
+  @page { margin: 12mm; }
+  html, body { height: auto; overflow: visible; background: #fff; }
+  body > *:not(#print-sheet) { display: none !important; }
+  #print-sheet { display: block; color: #000; font-family: Inter, sans-serif; }
+  #print-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+#print-sheet h1 { margin: 0 0 2mm; font: 600 10pt Inter, sans-serif; }
+#print-sheet p { margin: 0 0 6mm; font-size: 8pt; color: #555; }
+#print-sheet .grid { display: flex; flex-wrap: wrap; gap: 6mm; }
+#print-sheet .cut { position: relative; outline: 0.2mm dashed #999; outline-offset: 0.6mm; overflow: hidden; }
+#print-sheet .cut > div { position: absolute; left: 0; top: 0; transform-origin: top left; }
+#print-sheet .hole { position: absolute; border-radius: 50%; outline: 0.2mm dashed #999; background: #fff; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 999px; background: #22252b; border: 1px solid #2f333b; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #toast.on { opacity: 1; }
 </style>
@@ -76,6 +91,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 
   </div>
   <div class="seg" id="kinds" role="group" aria-label="Media type"></div>
   <div class="hright">
+    <button class="btn" id="print">Print label…</button>
     <button class="btn" id="try">Try the insert</button>
     <select class="field" id="target" aria-label="Drive to write to"></select>
     <button class="btn primary" id="write">Write to drive</button>
@@ -109,6 +125,7 @@ dialog .btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 
 </div>
 <dialog id="confirm"></dialog>
 <div id="toast" role="status"></div>
+<div id="print-sheet" aria-hidden="true"></div>
 <script type="module" src="studio.js"></script>
 </body>
 </html>

@@ -37,7 +37,7 @@ const SCALE = { floppy: 1.7, zip: 1.7, cd: 1.45, dvd: 1.45, usb: 1.75, sd: 2.3, 
 function fresh(kind, vol = 'UNTITLED') {
   const dark = ['cd', 'dvd', 'umd', 'sd'].includes(kind);
   const ink = dark ? '#f4f1ff' : '#1f2a44';
-  const base = { kind, body: SHELLS[kind][0] || '', labelBg: PAPERS[kind][0], lined: kind === 'floppy', vol, app: '', run: '', mac: '', win: '', linux: '', askFirst: true, sign: true, sound: true };
+  const base = { kind, body: SHELLS[kind][0] || '', labelBg: PAPERS[kind][0], lined: kind === 'floppy', vol, app: '', mode: 'none', open: '', run: '', perPlatform: false, mac: '', win: '', linux: '', askFirst: true, sign: true, sound: true };
   const centred = { floppy: false, zip: false }[kind] === undefined;
   base.items = [centred
     ? { id: 't1', type: 'text', text: vol, font: 'grotesk', weight: 700, size: kind === 'sd' || kind === 'usb' ? 14 : 20, color: ink, x: 6, y: kind === 'cd' || kind === 'dvd' || kind === 'umd' ? 68 : 40, w: 88, align: 'center', rot: 0 }
@@ -68,11 +68,14 @@ function manifest(forPreview = false) {
   if (doc.app) m.app = doc.app;
   const items = doc.items.map((it) => (forPreview && it.src?.startsWith('data:') ? { ...it, src: `slotload-art/picture (${Math.round(it.src.length * 0.75 / 1024)} KB)` } : it));
   m.label = { ...(doc.kind === 'cd' || doc.kind === 'dvd' ? {} : { body: doc.body }), labelBg: doc.labelBg, lined: doc.lined, items };
-  if (doc.run && doc.kind !== 'umd') {
+  if (doc.kind !== 'umd' && doc.mode === 'open' && doc.open) m.open = doc.open;
+  if (doc.kind !== 'umd' && doc.mode === 'command' && doc.run) {
     m.launch = { default: doc.run };
-    if (doc.mac) m.launch.macos = doc.mac;
-    if (doc.win) m.launch.windows = doc.win;
-    if (doc.linux) m.launch.linux = doc.linux;
+    if (doc.perPlatform) {
+      if (doc.mac) m.launch.macos = doc.mac;
+      if (doc.win) m.launch.windows = doc.win;
+      if (doc.linux) m.launch.linux = doc.linux;
+    }
   }
   m.askBeforeLaunch = doc.askFirst;
   m.insertSound = doc.sound;
@@ -87,7 +90,8 @@ function fromManifest(man, fallbackKind) {
   doc = {
     kind, body: l.body || SHELLS[kind][0] || '', labelBg: l.labelBg || l.paper || PAPERS[kind][0], lined: !!l.lined,
     items: (l.items || []).map((it, i) => ({ id: it.id || `i${i}`, ...it })),
-    vol: man.volume || 'UNTITLED', app: man.app || '', run: launch.default || '', mac: launch.macos || '', win: launch.windows || '', linux: launch.linux || '',
+    vol: man.volume || 'UNTITLED', app: man.app || '', open: man.open || '', run: launch.default || '', mac: launch.macos || '', win: launch.windows || '', linux: launch.linux || '',
+    mode: man.open ? 'open' : launch.default ? 'command' : 'none', perPlatform: !!(launch.macos || launch.windows || launch.linux),
     askFirst: man.askBeforeLaunch !== false, sign: true, sound: man.insertSound !== false,
   };
 }
@@ -176,22 +180,39 @@ function renderInspector() {
 
 function renderAutorun() {
   const umd = doc.kind === 'umd';
+  const mode = doc.mode;
+  const picked = !!target;
   $('autorun').innerHTML = `
-    <p class="eyebrow">Autorun</p>
+    <p class="eyebrow">When it's inserted</p>
     <label class="lbl" for="a-vol">Name shown</label>
     <input class="field mono" id="a-vol" value="${esc(doc.vol)}" maxlength="32">
-    ${umd ? '<p class="muted" style="margin:0;font-size:12.5px">A UMD plays in PPSSPP from its card, so it has no launch command.</p>' : `
-    <label class="lbl" for="a-app">App name</label>
-    <input class="field" id="a-app" value="${esc(doc.app)}" placeholder="Shown on the Run card">
-    <label class="lbl" for="a-run">Launch command</label>
-    <input class="field mono" id="a-run" value="${esc(doc.run)}" placeholder="Leave empty to only show the label">
-    <span class="lbl">Per platform (optional)</span>
-    <div class="plat">
-      <label for="a-mac">macOS</label><input class="field mono" id="a-mac" value="${esc(doc.mac)}" placeholder="Uses launch command">
-      <label for="a-win">Windows</label><input class="field mono" id="a-win" value="${esc(doc.win)}" placeholder="Uses launch command">
-      <label for="a-linux">Linux</label><input class="field mono" id="a-linux" value="${esc(doc.linux)}" placeholder="Uses launch command">
+    ${umd ? '<p class="muted" style="margin:0;font-size:12.5px">A UMD plays in PPSSPP from its own card, so there\'s nothing to set here.</p>' : `
+    <div class="seg" role="group" aria-label="When it's inserted">
+      <button data-mode="none" aria-pressed="${mode === 'none'}">Label only</button>
+      <button data-mode="open" aria-pressed="${mode === 'open'}">Open a file</button>
+      <button data-mode="command" aria-pressed="${mode === 'command'}">Command line</button>
     </div>
-    <label class="chk">Ask before launching<input type="checkbox" id="a-ask" ${doc.askFirst ? 'checked' : ''}></label>`}
+    ${mode === 'none' ? '<p class="muted" style="margin:0;font-size:12.5px">The label shows and the drive\'s files are offered. Nothing runs.</p>' : ''}
+    ${mode === 'open' ? `
+      <p class="muted" style="margin:0;font-size:12.5px">Opens a file or app that's on the drive, the way double-clicking it would. It goes wherever the drive goes.</p>
+      <div style="display:flex;gap:8px">
+        <input class="field mono" id="a-open" value="${esc(doc.open)}" placeholder="Starfall.app or docs/readme.pdf" style="flex:1">
+        <button class="btn" id="a-browse" ${picked ? '' : 'disabled title="Choose the drive at the top first"'}>Browse…</button>
+      </div>
+      ${picked ? '' : '<p class="muted" style="margin:0;font-size:12px">Choose the drive at the top to browse it.</p>'}` : ''}
+    ${mode === 'command' ? `
+      <p class="muted" style="margin:0;font-size:12.5px">A command line, run in a shell (sh on macOS and Linux, cmd on Windows) from the drive's folder.</p>
+      <input class="field mono" id="a-run" value="${esc(doc.run)}" placeholder="./start.sh --fullscreen">
+      <label class="chk">A different command per platform<input type="checkbox" id="a-per" ${doc.perPlatform ? 'checked' : ''}></label>
+      ${doc.perPlatform ? `<div class="plat">
+        <label for="a-mac">macOS</label><input class="field mono" id="a-mac" value="${esc(doc.mac)}" placeholder="Uses the command above">
+        <label for="a-win">Windows</label><input class="field mono" id="a-win" value="${esc(doc.win)}" placeholder="Uses the command above">
+        <label for="a-linux">Linux</label><input class="field mono" id="a-linux" value="${esc(doc.linux)}" placeholder="Uses the command above">
+      </div>` : ''}` : ''}
+    ${mode !== 'none' ? `
+      <label class="lbl" for="a-app">Name on the Run card</label>
+      <input class="field" id="a-app" value="${esc(doc.app)}" placeholder="${esc(mode === 'open' && doc.open ? doc.open.split('/').pop().replace(/\.[^.]+$/, '') : 'Starfall')}">
+      <label class="chk">Ask before opening<input type="checkbox" id="a-ask" ${doc.askFirst ? 'checked' : ''}></label>` : ''}`}
     <label class="chk">Sign with my Slotload key<input type="checkbox" id="a-sign" ${doc.sign ? 'checked' : ''}></label>
     <label class="chk">Insert sound<input type="checkbox" id="a-sound" ${doc.sound ? 'checked' : ''}></label>`;
 }
@@ -299,6 +320,8 @@ document.addEventListener('click', (e) => {
   const sh = t.closest('[data-shell]'); if (sh) { doc.body = sh.dataset.shell; touch(); renderLight(); renderSwatches(); return; }
   const pa = t.closest('[data-paper]'); if (pa) { doc.labelBg = pa.dataset.paper; touch(); renderLight(); renderSwatches(); return; }
   const f = t.closest('[data-font]'); if (f && sel) { updItem(sel, { font: f.dataset.font }); renderInspector(); return; }
+  const md = t.closest('[data-mode]'); if (md) { doc.mode = md.dataset.mode; touch(); renderAutorun(); renderJson(); return; }
+  if (t.closest('#a-browse')) { browse(); return; }
   const i = t.closest('[data-ink]'); if (i && sel) { updItem(sel, { color: i.dataset.ink }); renderInspector(); return; }
 });
 
@@ -329,6 +352,7 @@ document.addEventListener('input', (e) => {
     case 'a-vol': doc.vol = v; touch(); renderJson(); break;
     case 'a-app': doc.app = v; touch(); renderJson(); break;
     case 'a-run': doc.run = v; touch(); renderJson(); break;
+    case 'a-open': doc.open = v.replace(/\\/g, '/').replace(/^\/+/, ''); touch(); renderJson(); break;
     case 'a-mac': doc.mac = v; touch(); renderJson(); break;
     case 'a-win': doc.win = v; touch(); renderJson(); break;
     case 'a-linux': doc.linux = v; touch(); renderJson(); break;
@@ -339,9 +363,10 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'lined') { doc.lined = t.checked; touch(); renderLight(); }
   if (t.id === 'a-ask') { doc.askFirst = t.checked; touch(); renderJson(); }
+  if (t.id === 'a-per') { doc.perPlatform = t.checked; touch(); renderAutorun(); renderJson(); }
   if (t.id === 'a-sign') { doc.sign = t.checked; touch(); renderJson(); }
   if (t.id === 'a-sound') { doc.sound = t.checked; touch(); renderJson(); }
-  if (t.id === 'target') { target = t.value; $('write').disabled = !target; checkExisting(); }
+  if (t.id === 'target') { target = t.value; $('write').disabled = !target; checkExisting(); renderAutorun(); }
 });
 
 addEventListener('keydown', (e) => {
@@ -353,6 +378,66 @@ addEventListener('keydown', (e) => {
   const nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
   if (nudge) { e.preventDefault(); updItem(it.id, { x: (it.x || 0) + nudge[0], y: (it.y || 0) + nudge[1] }); }
 });
+
+// ------------------------------------------------------------------ printing
+
+/** Each kind's sticker at its real size (mm), its shape, and how many fit a page. */
+const STICKER = {
+  floppy: { w: 69, h: 46, copies: 8, name: '3.5" floppy label' },
+  zip: { w: 64, h: 32, copies: 10, name: 'Zip disk label' },
+  cd: { w: 116, h: 116, round: true, hole: 41, copies: 2, name: 'CD label' },
+  dvd: { w: 116, h: 116, round: true, hole: 41, copies: 2, name: 'DVD label' },
+  usb: { w: 22, h: 34, copies: 24, name: 'USB stick label' },
+  sd: { w: 22, h: 20, copies: 30, name: 'SD card label' },
+  umd: { w: 52, h: 52, round: true, hole: 18, copies: 6, name: 'UMD label' },
+};
+const MM = 96 / 25.4;
+
+/** Lays out copies of the label at the sticker's real size and opens the print dialog. */
+async function printLabel() {
+  const k = doc.kind, st = STICKER[k], d = DIMS[k];
+  const lw = d.w * d.lb.w / 100, lh = d.h * d.lb.h / 100;
+  const sheet = $('print-sheet');
+  sheet.innerHTML = `<h1>${esc(doc.vol)} · ${esc(st.name)}</h1><p>${st.w} × ${st.h} mm. Print at 100% (no scaling), then cut along the dashed lines.</p><div class="grid"></div>`;
+  const grid = sheet.querySelector('.grid');
+  for (let i = 0; i < st.copies; i++) {
+    const cut = document.createElement('div');
+    cut.className = 'cut';
+    cut.style.width = `${st.w}mm`;
+    cut.style.height = `${st.h}mm`;
+    if (st.round) cut.style.borderRadius = '50%';
+    const label = renderMedia(k, design()).parts.label;
+    label.style.cssText += `;position:absolute;left:0;top:0;width:${lw}px;height:${lh}px;box-shadow:none;transform-origin:0 0;transform:scale(${(st.w * MM) / lw}, ${(st.h * MM) / lh})`;
+    const box = document.createElement('div');
+    box.appendChild(label);
+    cut.appendChild(box);
+    if (st.hole) {
+      const h = document.createElement('div');
+      h.className = 'hole';
+      Object.assign(h.style, { width: `${st.hole}mm`, height: `${st.hole}mm`, left: `${(st.w - st.hole) / 2}mm`, top: `${(st.h - st.hole) / 2}mm` });
+      cut.appendChild(h);
+    }
+    grid.appendChild(cut);
+  }
+  // Let pictures and fonts settle before the print dialog takes its snapshot
+  await document.fonts.ready;
+  await new Promise((r) => setTimeout(r, 150));
+  invoke('print_studio').catch(() => window.print());
+}
+$('print').addEventListener('click', printLabel);
+
+/** Browse the chosen drive for the file or app to open. */
+async function browse() {
+  if (!target) return;
+  try {
+    const rel = await invoke('choose_on_drive', { mount: target });
+    if (rel) {
+      doc.open = rel;
+      if (!doc.app) doc.app = rel.split('/').pop().replace(/\.[^.]+$/, '');
+      touch(); renderAutorun(); renderJson();
+    }
+  } catch (e) { toast(String(e)); }
+}
 
 function toast(msg) {
   const t = $('toast');
@@ -368,7 +453,8 @@ $('try').addEventListener('click', () => {
   invoke('try_demo', {
     id: 'studio',
     media: {
-      kind: doc.kind, vol: doc.vol, kindLabel: KIND_LABEL[doc.kind], app: doc.app, run: doc.kind === 'umd' ? '' : doc.run,
+      kind: doc.kind, vol: doc.vol, kindLabel: KIND_LABEL[doc.kind], app: doc.app || (doc.open ? doc.open.split('/').pop().replace(/\.[^.]+$/, '') : ''),
+      run: doc.kind !== 'umd' && doc.mode === 'command' ? doc.run : '', openFile: doc.kind !== 'umd' && doc.mode === 'open' ? doc.open : undefined,
       accent: '#7b93ff', caption: 'Label Studio preview', label: design(),
       signature: doc.sign ? 'trusted' : 'none', signer: 'you', signed: doc.sign, insertSound: doc.sound,
       umd: doc.kind === 'umd' ? { title: doc.vol, files: ['UMD9660.ISO'] } : undefined,
@@ -393,7 +479,8 @@ $('write').addEventListener('click', () => {
     <h2>Write this label to ${esc(m.vol)}?</h2>
     <p>Slotload will write <b>SLOTLOAD.JSON</b>${pictures ? ` and ${pictures} picture${pictures > 1 ? 's' : ''} (in <b>slotload-art/</b>)` : ''} to the top of <span class="mono">${esc(m.mount)}</span>. Nothing else on the drive changes.</p>
     ${m.hasManifest ? '<p style="color:#ffb547">It already has a Slotload label. This replaces it.</p>' : ''}
-    ${doc.run && doc.kind !== 'umd' ? `<p>When it goes in, Slotload will offer to run <span class="mono">${esc(doc.run)}</span>${doc.askFirst ? ', asking first' : ''}.</p>` : ''}
+    ${doc.kind !== 'umd' && doc.mode === 'command' && doc.run ? `<p>When it goes in, Slotload will offer to run the command line <span class="mono">${esc(doc.run)}</span>${doc.askFirst ? ', asking first' : ''}.</p>` : ''}
+    ${doc.kind !== 'umd' && doc.mode === 'open' && doc.open ? `<p>When it goes in, Slotload will offer to open <span class="mono">${esc(doc.open)}</span> from the drive${doc.askFirst ? ', asking first' : ''}.</p>` : ''}
     <div class="btns"><button class="btn" value="cancel" id="c-no">Cancel</button><button class="btn primary" id="c-yes">Write label</button></div>`;
   dlg.showModal();
   $('c-no').onclick = () => dlg.close();

@@ -354,10 +354,12 @@ function askCard(media) {
   head.appendChild(mediaThumb(media, 60, DLG[media.kind] || 0.2));
   head.appendChild(el('div', 'display:flex;flex-direction:column;gap:3px', `<span class="grotesk" style="font-size:20px;font-weight:700">Run ${esc(media.app || media.vol)}?</span><span class="muted" style="font-size:12.5px">${esc(media.kindLabel)} · ${esc(media.vol)}</span>`));
   c.appendChild(head);
-  c.appendChild(el('p', 'margin:0;font-size:13px;line-height:1.5;color:#c9cdd4', 'This label includes a launch command. Slotload will run it from the mounted volume.'));
+  c.appendChild(el('p', 'margin:0;font-size:13px;line-height:1.5;color:#c9cdd4', media.openFile
+    ? 'This label opens something on the drive:'
+    : 'This label runs a command line. Slotload will run it in a shell from the drive\'s folder.'));
   const code = el('code');
   code.className = 'cmd';
-  code.textContent = `$ ${media.run}`;
+  code.textContent = media.openFile ? media.openFile : `$ ${media.run}`;
   c.appendChild(code);
   // What the signature says (see signing.rs): signed by you or a key you trust, signed by a
   // stranger, changed after signing, or not signed at all.
@@ -370,7 +372,7 @@ function askCard(media) {
     : sig === 'invalid' ? line('#ff8a80', WARN, 'This label was changed after it was signed. Don\'t run it unless you know why.')
     : sig === 'unknown' ? line('#ffb547', WARN, 'Signed by a key you don\'t trust. Only run it if you trust this media.')
     : line('#ffb547', WARN, 'Unsigned label. Only run it if you trust this media.'));
-  c.appendChild(el('div', 'display:flex;justify-content:flex-end;gap:10px', '<button class="btn ghost" data-act="close">Do nothing</button><button class="btn" data-act="files">Just open files</button><button class="btn primary" data-act="run">Run</button>'));
+  c.appendChild(el('div', 'display:flex;justify-content:flex-end;gap:10px', `<button class="btn ghost" data-act="close">Do nothing</button><button class="btn" data-act="files">Just open files</button><button class="btn primary" data-act="run">${media.openFile ? 'Open' : 'Run'}</button>`));
   const hide = hideButton(media);
   if (hide) c.appendChild(el('div', 'display:flex;justify-content:flex-start;margin-top:-6px', hide));
   return c;
@@ -476,7 +478,8 @@ async function after(s, opts) {
   const m = s.media;
   let action;
   if (opts.quick) { await s.sleep(500); return finish(s); }
-  if (m.run && opts.askBeforeLaunch) {
+  const launches = m.run || m.openFile;
+  if (launches && opts.askBeforeLaunch) {
     cardCtl = showCard(askCard(m));
     action = await cardCtl.done;
     await cardCtl.close();
@@ -485,7 +488,7 @@ async function after(s, opts) {
     if (action === 'hide') { hideDevice(m); return finish(s); }
     if (action === 'run') return launched(s, opts);
     if (action === 'close') return finish(s);
-  } else if (m.run) {
+  } else if (launches) {
     return launched(s, opts);
   }
   // "Open automatically" for this kind of content (Settings → Open with): straight to the app
@@ -494,20 +497,11 @@ async function after(s, opts) {
   dimTo(0.4);
   s.drop(1400);
   cardCtl = showCard(m.kind === 'umd' ? umdCard(m) : filesCard(m), { timeout: 12000 });
-  for (;;) {
-    action = await cardCtl.done;
-    if (action === 'open') {
-      if (m.mount) invoke('open_volume', { mount: m.mount });
-      cardCtl.done = new Promise((r) => (cardCtl.resolve = r));
-      // keep the card open after opening the folder
-      const card = stage.querySelector('.card');
-      card?.addEventListener('click', (e) => { const a = e.target.closest('[data-act]'); if (a) cardCtl.resolve(a.dataset.act); }, { once: true });
-      continue;
-    }
-    break;
-  }
+  action = await cardCtl.done;
   await cardCtl.close();
   cardCtl = null;
+  // "Open in Finder" opens the drive's window and the card goes away
+  if (action === 'open' && m.mount) invoke('open_volume', { mount: m.mount });
   if (action === 'eject') return ejectNow(s, opts);
   if (action === 'eject-external') return removed(s);
   if (action === 'emulate') return emulate(s, opts);
@@ -555,10 +549,10 @@ async function launched(s, opts) {
   const m = s.media;
   synth.launch();
   if (!opts.demo && m.mount) {
-    try { await invoke('launch', { mount: m.mount, command: m.run }); }
+    try { await (m.openFile ? invoke('open_on_drive', { mount: m.mount }) : invoke('launch', { mount: m.mount, command: m.run })); }
     catch (e) { const p = pill('caption', `<span class="dot" style="background:#ff6b6b"></span><span style="font-size:13px">Couldn't run it: ${esc(e)}</span>`, 470); await s.sleep(2600); p.remove(); return finish(s); }
   }
-  const p = pill('caption', `<span class="dot" style="background:${esc(m.accent)}"></span><span style="font-size:13px;font-weight:600">Running ${esc(m.app || m.vol)}</span><span style="font-size:12.5px;color:#a3a8b1">from ${esc(m.vol)}</span>`, 470);
+  const p = pill('caption', `<span class="dot" style="background:${esc(m.accent)}"></span><span style="font-size:13px;font-weight:600">${m.openFile ? 'Opening' : 'Running'} ${esc(m.app || m.vol)}</span><span style="font-size:12.5px;color:#a3a8b1">from ${esc(m.vol)}</span>`, 470);
   dimTo(0.4);
   await s.sleep(1800);
   p.remove();

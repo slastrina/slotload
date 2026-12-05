@@ -604,6 +604,34 @@ fn reload_packs_cmd(app: AppHandle) -> Vec<String> {
     errors
 }
 
+/// "Open" on the Run card of a label that opens a file or app on the drive. The path comes from
+/// the label as Slotload read it (not from the page), and must stay inside the drive.
+#[tauri::command]
+fn open_on_drive(app: AppHandle, mount: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let rel = app.state::<State>().current.lock().unwrap().get(&mount).and_then(|m| m.open_file.clone()).ok_or("Nothing to open on this drive")?;
+    let root = std::fs::canonicalize(&mount).map_err(|e| e.to_string())?;
+    let path = std::fs::canonicalize(root.join(&rel)).map_err(|_| format!("{rel} isn't on the drive any more"))?;
+    if !path.starts_with(&root) {
+        return Err("That file isn't on the drive".into());
+    }
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Label Studio → "Open a file or app on the drive" → Browse…: a picker that starts in the
+/// drive. Returns the path relative to the drive, or an error if the pick is somewhere else.
+#[tauri::command]
+async fn choose_on_drive(app: AppHandle, mount: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let d = app.dialog().file().set_title("Choose what to open from the drive").set_directory(&mount);
+    let Some(picked) = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten() else { return Ok(None) };
+    let p = picked.into_path().map_err(|e| e.to_string())?;
+    let root = std::fs::canonicalize(&mount).map_err(|e| e.to_string())?;
+    let p = std::fs::canonicalize(&p).map_err(|e| e.to_string())?;
+    let rel = p.strip_prefix(&root).map_err(|_| "Pick something on the drive itself, so it travels with the label.".to_string())?;
+    Ok(Some(rel.to_string_lossy().replace('\\', "/")))
+}
+
 /// "Play in Music", "Open with VLC" and the like: opens the drive's content in the app chosen
 /// for its kind in Settings (or the system's).
 #[tauri::command]
@@ -630,6 +658,13 @@ async fn choose_app(app: AppHandle) -> Option<String> {
     }
     let picked = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten()?;
     picked.into_path().ok().map(|p| p.to_string_lossy().to_string())
+}
+
+/// Label Studio → Print label…: the system print dialog for the page's print sheet (which also
+/// offers Save as PDF on macOS).
+#[tauri::command]
+fn print_studio(app: AppHandle) -> Result<(), String> {
+    app.get_webview_window("studio").ok_or("Label Studio isn't open")?.print().map_err(|e| e.to_string())
 }
 
 /// "Don't show for this drive" on a card: its animations stop until Settings shows it again.
@@ -868,6 +903,9 @@ pub fn run() {
             hide_device,
             open_media,
             choose_app,
+            open_on_drive,
+            choose_on_drive,
+            print_studio,
             quit,
             label_read,
             label_write,
