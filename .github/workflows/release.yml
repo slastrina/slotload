@@ -14,8 +14,8 @@ name: Release
 # In-place updates (Settings → Check for updates): every bundle is signed with the updater key,
 #   TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD, whose public half is
 #   plugins.updater.pubkey in src-tauri/tauri.conf.json. The "Updater manifest" job then
-#   publishes latest.json, which the app reads from the latest release. A tag without the key
-#   fails rather than publish a release that installed copies can't update to.
+#   publishes latest.json, which the app reads from the latest release. Without the key the
+#   installers still build, but the release has no update bundles or latest.json.
 on:
   push:
     tags: ['v*']
@@ -97,15 +97,16 @@ jobs:
           done
           echo "Signing with the Developer ID identity."
 
+      # Without the updater key the installers still build, just without the signed update
+      # bundles (so installed copies can't update in place to this release).
       - name: Updater key
         shell: bash
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          pub=$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")
-          if [ -z "$KEY" ] || [ -z "$pub" ]; then
-            echo "::error::The updater key isn't set up (TAURI_SIGNING_PRIVATE_KEY secret, plugins.updater.pubkey in tauri.conf.json)."
-            exit 1
+          if [ -z "$KEY" ]; then
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY isn't set: building without updater bundles."
+            echo "SL_UPDATER_ARGS=--config src-tauri/tauri.no-updater.conf.json" >> "$GITHUB_ENV"
           fi
 
       - name: Build and publish
@@ -119,7 +120,7 @@ jobs:
           # latest.json comes from the "Updater manifest" job, once every build is in, rather
           # than from four builds updating one file at once.
           includeUpdaterJson: false
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ env.SL_UPDATER_ARGS }}
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: Slotload ${{ github.ref_name }}
           releaseBody: |
@@ -151,9 +152,12 @@ jobs:
     name: Updater manifest
     needs: build
     if: github.ref_type == 'tag'
+    env:
+      HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Write and upload latest.json
+        if: env.HAS_KEY == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
