@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
-use sysinfo::Disks;
+use sysinfo::{DiskRefreshKind, Disks};
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -63,7 +63,9 @@ pub fn diff(old: &BTreeMap<PathBuf, Volume>, new: &BTreeMap<PathBuf, Volume>) ->
 
 /// The volumes that count, right now.
 pub fn read(disks: &mut Disks) -> BTreeMap<PathBuf, Volume> {
-    disks.refresh(true);
+    // Storage only: the disk-type and I/O-stat lookups go through IOKit on macOS and race with a
+    // disk being pulled (sysinfo then hands IOKit a null iterator). We use neither.
+    disks.refresh_specifics(true, DiskRefreshKind::nothing().with_storage());
     let mut out = BTreeMap::new();
     for d in disks.list() {
         let mount = d.mount_point().to_path_buf();
@@ -155,7 +157,7 @@ fn plist_bool(plist: &str, key: &str) -> Option<bool> {
 /// volumes already mounted when Slotload starts don't animate.
 pub fn watch(changed: impl Fn(Change) + Send + 'static) {
     std::thread::spawn(move || {
-        let mut disks = Disks::new_with_refreshed_list();
+        let mut disks = Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing().with_storage());
         let mut last = read(&mut disks);
         let mut ignored: BTreeMap<PathBuf, ()> = BTreeMap::new();
         for v in last.values() {
@@ -168,7 +170,15 @@ pub fn watch(changed: impl Fn(Change) + Send + 'static) {
         }
         loop {
             std::thread::sleep(Duration::from_millis(900));
-            let now = read(&mut disks);
+            // A disk vanishing mid-read must never stop the watcher: on a panic, start over
+            // with a fresh list next time round.
+            let now = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read(&mut disks))) {
+                Ok(now) => now,
+                Err(_) => {
+                    disks = Disks::new();
+                    continue;
+                }
+            };
             for c in diff(&last, &now) {
                 match c {
                     Change::Arrived(mut v) => {

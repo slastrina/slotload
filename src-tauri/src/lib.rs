@@ -251,17 +251,34 @@ fn open_volume(mount: String) -> Result<(), String> {
     std::process::Command::new(opener).arg(&mount).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Mounts being ejected right now, so a second click doesn't eject (and fail on) the same disk.
+static EJECTING: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+
+/// diskutil can take a few seconds: run it off the main thread so the app stays responsive.
 #[tauri::command]
-fn eject_volume(mount: String) -> Result<(), String> {
+async fn eject_volume(mount: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || eject_blocking(mount)).await.map_err(|e| e.to_string())?
+}
+
+fn eject_blocking(mount: String) -> Result<(), String> {
+    if !EJECTING.lock().unwrap().insert(mount.clone()) {
+        return Ok(());
+    }
+    let r = eject_now(&mount);
+    EJECTING.lock().unwrap().remove(&mount);
+    r
+}
+
+fn eject_now(mount: &str) -> Result<(), String> {
     let status = if cfg!(target_os = "macos") {
-        std::process::Command::new("diskutil").arg("eject").arg(&mount).status()
+        std::process::Command::new("diskutil").arg("eject").arg(mount).status()
     } else if cfg!(windows) {
         let drive = mount.trim_end_matches('\\').to_string();
         std::process::Command::new("powershell")
             .args(["-NoProfile", "-Command", &format!("(New-Object -ComObject Shell.Application).Namespace(17).ParseName('{drive}').InvokeVerb('Eject')")])
             .status()
     } else {
-        std::process::Command::new("gio").args(["mount", "-e"]).arg(&mount).status()
+        std::process::Command::new("gio").args(["mount", "-e"]).arg(mount).status()
     };
     match status {
         Ok(s) if s.success() => Ok(()),
@@ -403,7 +420,7 @@ fn menu_event(app: &AppHandle, id: &str) {
                 // Same path as a Finder eject: the volume leaves and the watcher animates it.
                 let mount = mount.to_string();
                 std::thread::spawn(move || {
-                    if let Err(e) = eject_volume(mount.clone()) {
+                    if let Err(e) = eject_blocking(mount.clone()) {
                         eprintln!("slotload: couldn't eject {mount}: {e}");
                     }
                 });
