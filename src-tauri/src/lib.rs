@@ -17,6 +17,7 @@ mod calls;
 mod emulator;
 mod focus;
 mod media;
+mod openwith;
 mod packs;
 mod settings;
 mod signing;
@@ -217,6 +218,11 @@ fn describe(st: &State, v: &volumes::Volume) -> Media {
     if m.kind == "umd" && emulator::disc_image(std::path::Path::new(&m.mount)).is_some() {
         m.emulator = emulator::find().map(|e| e.name);
     }
+    if let Some(c) = m.content.clone() {
+        let rule = st.settings.lock().unwrap().open_with.get(&c).cloned().unwrap_or_default();
+        m.open_with = Some(openwith::label(&c, &rule.app));
+        m.auto_open = rule.auto;
+    }
     if let Some(k) = m.signer_key.clone() {
         let own = signing::key(&st.config_dir).ok().map(|k| signing::public_key(&k));
         let trusted = st.settings.lock().unwrap().trusted_keys.iter().find(|t| t.key == k).map(|t| t.name.clone());
@@ -400,8 +406,18 @@ fn state_json(app: &AppHandle) -> serde_json::Value {
         "packs": packs,
         "packsDir": st.packs_dir,
         "key": { "public": own, "fingerprint": signing::fingerprint(&own) },
+        "openWith": {
+            "kinds": openwith::KINDS.iter().map(|(id, name)| json!({ "id": id, "name": name, "system": openwith::label(id, "") })).collect::<Vec<_>>(),
+            "installed": installed_apps(),
+        },
         "update": { "available": update_available(&st), "how": updates::how(), "homebrew": updates::from_homebrew() },
     })
+}
+
+/// Media apps on this computer, looked up once (Settings → Open with lists them).
+fn installed_apps() -> Vec<openwith::App> {
+    static APPS: std::sync::OnceLock<Vec<openwith::App>> = std::sync::OnceLock::new();
+    APPS.get_or_init(openwith::installed).clone()
 }
 
 #[tauri::command]
@@ -429,6 +445,17 @@ fn set_settings(app: AppHandle, patch: serde_json::Value) -> Result<(), String> 
             Err(e) => err = Some(e.to_string()),
         }
     });
+    // What's plugged in follows a new "Open with" choice straight away
+    let st = app.state::<State>();
+    let rules = st.settings.lock().unwrap().open_with.clone();
+    for m in st.current.lock().unwrap().values_mut() {
+        if let Some(c) = m.content.clone() {
+            let r = rules.get(&c).cloned().unwrap_or_default();
+            m.open_with = Some(openwith::label(&c, &r.app));
+            m.auto_open = r.auto;
+        }
+    }
+    refresh_tray(&app);
     err.map_or(Ok(()), Err)
 }
 
@@ -575,6 +602,34 @@ fn reload_packs_cmd(app: AppHandle) -> Vec<String> {
     let errors = reload_packs(&app);
     refresh_tray(&app);
     errors
+}
+
+/// "Play in Music", "Open with VLC" and the like: opens the drive's content in the app chosen
+/// for its kind in Settings (or the system's).
+#[tauri::command]
+async fn open_media(app: AppHandle, mount: String) -> Result<(), String> {
+    let (content, rule) = {
+        let st = app.state::<State>();
+        let m = st.current.lock().unwrap().get(&mount).cloned().ok_or("That drive isn't plugged in any more.")?;
+        let c = m.content.ok_or("Nothing to open this with")?;
+        let rule = st.settings.lock().unwrap().open_with.get(&c).cloned().unwrap_or_default();
+        (c, rule)
+    };
+    tauri::async_runtime::spawn_blocking(move || openwith::open(&content, &rule.app, std::path::Path::new(&mount))).await.map_err(|e| e.to_string())?
+}
+
+/// Settings → Open with → "Choose an app…": a file picker for an app.
+#[tauri::command]
+async fn choose_app(app: AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut d = app.dialog().file().set_title("Choose an app");
+    if cfg!(target_os = "macos") {
+        d = d.set_directory("/Applications").add_filter("Applications", &["app"]);
+    } else if cfg!(windows) {
+        d = d.add_filter("Programs", &["exe"]);
+    }
+    let picked = tauri::async_runtime::spawn_blocking(move || d.blocking_pick_file()).await.ok().flatten()?;
+    picked.into_path().ok().map(|p| p.to_string_lossy().to_string())
 }
 
 /// "Don't show for this drive" on a card: its animations stop until Settings shows it again.
@@ -790,6 +845,7 @@ pub fn run() {
             let _ = open_window(app.clone(), "settings".into(), None);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             overlay_interactive,
@@ -810,6 +866,8 @@ pub fn run() {
             open_packs_folder,
             reload_packs_cmd,
             hide_device,
+            open_media,
+            choose_app,
             quit,
             label_read,
             label_write,

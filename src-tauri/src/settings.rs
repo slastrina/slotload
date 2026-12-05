@@ -29,6 +29,17 @@ pub struct Settings {
     pub trusted_keys: Vec<TrustedKey>,
     /// Drives whose animations are hidden ("Don't show for this drive"); still listed in the tray
     pub hidden_devices: Vec<HiddenDevice>,
+    /// "Open with" per kind of content ("audio-cd", "dvd-video", ...)
+    pub open_with: std::collections::BTreeMap<String, OpenRule>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OpenRule {
+    /// The app's path; empty for the system default
+    pub app: String,
+    /// Open it straight after the insert, without the card
+    pub auto: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -72,6 +83,7 @@ impl Default for Settings {
             update_last_check: 0,
             trusted_keys: vec![],
             hidden_devices: vec![],
+            open_with: Default::default(),
         }
     }
 }

@@ -57,6 +57,11 @@ pub struct Media {
     pub fs: String,
     /// Who this drive is across visits (see Volume::device_id), for "Don't show for this drive"
     pub device_id: String,
+    /// What's on it, where it has an "Open with" app: "audio-cd", "dvd-video", "bd-video", "photos"
+    pub content: Option<String>,
+    /// The app it opens in ("Music", "VLC"), and whether straight after the insert (set by the app)
+    pub open_with: Option<String>,
+    pub auto_open: bool,
     /// The volume as the system reported it, to read it again after Label Studio writes
     #[serde(skip)]
     pub volume: Option<Volume>,
@@ -95,6 +100,9 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
         has_manifest: false,
         fs: v.fs.clone(),
         device_id: v.device_id(),
+        content: crate::openwith::content(&v.fs, Path::new(&v.mount)).map(str::to_string),
+        open_with: None,
+        auto_open: false,
         volume: Some(v.clone()),
         insert_sound: true,
         caption: String::new(),
@@ -137,6 +145,14 @@ pub fn classify(v: &Volume, packs: &[crate::packs::Pack]) -> Media {
     }
     if m.label.get("items").is_none() {
         m.label = default_label(&m);
+    }
+    if m.caption.is_empty() {
+        m.caption = match m.content.as_deref() {
+            Some("audio-cd") => "Audio CD".into(),
+            Some("dvd-video") => "Film (VIDEO_TS)".into(),
+            Some("bd-video") => "Film (BDMV)".into(),
+            _ => String::new(),
+        };
     }
     if m.caption.is_empty() {
         m.caption = if m.kind == "umd" {

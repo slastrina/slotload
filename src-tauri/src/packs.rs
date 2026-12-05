@@ -78,7 +78,7 @@ impl Rules {
 }
 
 /// Whether a relative path exists, ignoring case (FAT volumes upper-case names).
-fn exists_ci(root: &Path, rel: &str) -> bool {
+pub(crate) fn exists_ci(root: &Path, rel: &str) -> bool {
     let mut dir = root.to_path_buf();
     for part in rel.split('/').filter(|p| !p.is_empty()) {
         let Ok(rd) = fs::read_dir(&dir) else { return false };

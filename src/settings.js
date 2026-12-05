@@ -20,6 +20,7 @@ const SECTIONS = [
   ['general', 'General'],
   ['animations', 'Try an animation'],
   ['quiet', 'Focus and presenting'],
+  ['openwith', 'Open with'],
   ['media', 'Media and packs'],
   ['labels', 'Labels and signing'],
   ['updates', 'Updates'],
@@ -83,6 +84,30 @@ const VIEWS = {
         </div></div>
       ${row('callsCount', 'Calls and slideshows count', 'A call (microphone or camera in use) or a slideshow counts as being focused.')}
     </div>`;
+  },
+
+  openwith: () => {
+    const ow = S.openWith;
+    const rules = S.settings.openWith || {};
+    const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+    return `
+    <h1>Open with</h1>
+    <p class="lede">When a disc or card holds music, a film or photos, its card offers to open it in the app you pick here. Turn on "Open automatically" to skip the card.</p>
+    <div class="panel">${ow.kinds.map((k) => {
+      const r = rules[k.id] || { app: '', auto: false };
+      const known = r.app === '' || ow.installed.some((a) => a.path === r.app);
+      return `<div class="row"><div class="lbl"><b>${esc(k.name)}</b><span>${r.auto ? 'Opens automatically' : 'Shown on the card'}</span></div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <select class="field" data-ow-app="${k.id}" style="width:220px">
+            ${opt('', `System default (${k.system})`, r.app)}
+            ${ow.installed.map((a) => opt(a.path, a.name, r.app)).join('')}
+            ${known ? '' : opt(r.app, r.app.split(/[\\/]/).pop().replace(/\.app$/, ''), r.app)}
+            <option value="__choose">Choose an app…</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#c9cdd4;white-space:nowrap">Open automatically<button class="sw" role="switch" aria-checked="${!!r.auto}" data-ow-auto="${k.id}"></button></label>
+        </div></div>`;
+    }).join('')}</div>
+    <p class="muted" style="font-size:12.5px;margin-top:12px">PSP UMDs open in PPSSPP from their own card when it's installed.</p>`;
   },
 
   media: () => `
@@ -244,8 +269,29 @@ const DO = {
   release: () => invoke('open_update', { url: null }),
 };
 
+function setRule(id, patch) {
+  const all = { ...(S.settings.openWith || {}) };
+  all[id] = { app: '', auto: false, ...(all[id] || {}), ...patch };
+  set({ openWith: all });
+}
+
+main.addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-ow-app]');
+  if (!sel) return;
+  const id = sel.dataset.owApp;
+  if (sel.value === '__choose') {
+    const path = await invoke('choose_app');
+    if (path) setRule(id, { app: path });
+    else render();
+    return;
+  }
+  setRule(id, { app: sel.value });
+});
+
 main.addEventListener('click', (e) => {
   const t = e.target;
+  const owa = t.closest('[data-ow-auto]');
+  if (owa) { const id = owa.dataset.owAuto; return setRule(id, { auto: !((S.settings.openWith || {})[id]?.auto) }); }
   const swb = t.closest('.sw[data-key]');
   if (swb) return set({ [swb.dataset.key]: !S.settings[swb.dataset.key] });
   const q = t.closest('[data-quiet]');

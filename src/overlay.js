@@ -400,8 +400,14 @@ function filesCard(media) {
         <span>${esc(note)}</span></div>
       <div role="list" style="display:flex;flex-direction:column">${rows || '<span class="muted" style="font-size:13px;padding:6px">Empty</span>'}</div>
     </div>
-    <div class="footer"><div class="footer-left">${hideButton(media)}${media.mount && !media.hasManifest && !media.demo ? '<button class="btn ghost" data-act="label">Make a label…</button>' : ''}</div><button class="btn ghost" data-act="close">Do nothing</button><button class="btn ghost" data-act="open">Open in ${navigator.platform.startsWith('Mac') ? 'Finder' : 'file manager'}</button><button class="btn solid" data-act="eject">Eject ${esc(media.vol)}</button></div>`;
+    <div class="footer"><div class="footer-left">${hideButton(media)}${media.mount && !media.hasManifest && !media.demo ? '<button class="btn ghost" data-act="label">Make a label…</button>' : ''}</div><button class="btn ghost" data-act="close">Do nothing</button><button class="btn ghost" data-act="open">Open in ${navigator.platform.startsWith('Mac') ? 'Finder' : 'file manager'}</button><button class="btn solid" data-act="eject">Eject ${esc(media.vol)}</button>${media.openWith ? `<button class="btn primary" data-act="openwith">${esc(openVerb(media))}</button>` : ''}</div>`;
   return c;
+}
+
+/** "Play in Music", "Watch in VLC", "Open in Photos". */
+function openVerb(m) {
+  const verb = m.content === 'audio-cd' ? 'Play in' : m.content === 'dvd-video' || m.content === 'bd-video' ? 'Watch in' : 'Open in';
+  return `${verb} ${m.openWith}`;
 }
 
 function umdCard(media) {
@@ -481,6 +487,8 @@ async function after(s, opts) {
   } else if (m.run) {
     return launched(s, opts);
   }
+  // "Open automatically" for this kind of content (Settings → Open with): straight to the app
+  if (m.openWith && m.autoOpen && !opts.demo) return openWith(s, opts);
   // Files (or the UMD's details): the drive steps aside while the card is up.
   dimTo(0.4);
   s.drop(1400);
@@ -503,10 +511,25 @@ async function after(s, opts) {
   if (action === 'eject-external') return removed(s);
   if (action === 'emulate') return emulate(s, opts);
   if (action === 'hide') hideDevice(m);
+  if (action === 'openwith') return openWith(s, opts, true);
   // "Make a label…": Label Studio opens on this drive. Nothing is written until the user
   // presses Write there and confirms.
   if (action === 'label') invoke('open_window', { view: 'studio', query: `mount=${encodeURIComponent(m.mount)}` });
   return finish(s);
+}
+
+/** Opens the disc or card in its app (see openwith.rs); the media stays in. */
+async function openWith(s, opts, dropped = false) {
+  const m = s.media;
+  if (!opts.demo && m.mount) {
+    try { await invoke('open_media', { mount: m.mount }); }
+    catch (e) { const p = pill('caption', `<span class="dot" style="background:#ff6b6b"></span><span style="font-size:13px">Couldn't open it: ${esc(e)}</span>`, 470); await s.sleep(2600); p.remove(); return finish(s, dropped); }
+  }
+  const p = pill('caption', `<span class="dot" style="background:${esc(m.accent)}"></span><span style="font-size:13px;font-weight:600">${esc(openVerb(m).replace(' in ', 'ing in '))}</span><span style="font-size:12.5px;color:#a3a8b1">${esc(m.vol)}</span>`, 470);
+  dimTo(0.4);
+  await s.sleep(1500);
+  p.remove();
+  return finish(s, dropped);
 }
 
 function hideDevice(m) {
