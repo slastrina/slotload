@@ -28,6 +28,13 @@ body { padding: 14px; font-family: Inter, system-ui, sans-serif; color: #e8e9ec;
 .eject { min-height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.16); background: transparent; color: #e8e9ec; font: 600 12px Inter, sans-serif; cursor: pointer; }
 .eject:hover { background: rgba(255,255,255,0.08); }
 .empty { padding: 4px 10px 6px; font-size: 12px; color: #a3a8b1; }
+/* the devices list scrolls once it's taller than about four rows, with a fade at the cut edge */
+#drives { max-height: 214px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.18) transparent; }
+#drives::-webkit-scrollbar { width: 6px; }
+#drives::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 3px; }
+#drives.more-below { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 28px), transparent); }
+#drives.more-above { -webkit-mask-image: linear-gradient(0deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(0deg, #000 calc(100% - 28px), transparent); }
+#drives.more-above.more-below { -webkit-mask-image: linear-gradient(180deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(180deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .item { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 30px; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 6px; background: transparent; color: #e8e9ec; font: 13px Inter, sans-serif; text-align: left; cursor: pointer; }
 .item:hover, .item:focus-visible { background: rgba(123,147,255,0.18); outline: none; }
 .item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

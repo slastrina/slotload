@@ -226,6 +226,8 @@ pub fn kind_label(kind: &str) -> &'static str {
         "pad" => "Controller",
         "audio" => "Audio device",
         "gadget" => "USB device",
+        "keyboard" => "Keyboard",
+        "mouse" => "Mouse",
         _ => "USB drive",
     }
 }
@@ -252,6 +254,8 @@ fn accent_for(kind: &str) -> &'static str {
         "pad" => "#7fe3ff",
         "audio" => "#ffd166",
         "gadget" => "#a8b3c7",
+        "keyboard" => "#9fb0ff",
+        "mouse" => "#5ad1c4",
         _ => "#ffb547",
     }
 }
@@ -468,7 +472,7 @@ fn default_label(m: &Media) -> Value {
         "reader" => ("#2b2c30", "#e9e6dc", "#2b2b2b"),
         "phone" => ("#1d1f24", "#2a3b6b", "#ffffff"),
         "hdd" => ("#2a2d33", "#3a3f48", "#e8eaee"),
-        "mic" | "cam" | "deck" | "wheel" | "pedals" | "stick" | "pad" | "audio" | "gadget" => ("#24262b", "#16181c", "#e8eaee"),
+        "mic" | "cam" | "deck" | "wheel" | "pedals" | "stick" | "pad" | "audio" | "gadget" | "keyboard" | "mouse" => ("#24262b", "#16181c", "#e8eaee"),
         _ => (stick, "#ffffff", "#16181c"),
     };
     let font = if k == "floppy" || k == "zip" { "marker" } else { "grotesk" };
@@ -482,7 +486,7 @@ fn default_label(m: &Media) -> Value {
         "reader" => (8, 40, 84, "center", 110.0, 18.0),
         "phone" => (6, 30, 88, "center", 112.0, 16.0),
         "hdd" => (6, 34, 88, "center", 120.0, 16.0),
-        "mic" | "cam" | "deck" | "wheel" | "pedals" | "stick" | "pad" | "audio" | "gadget" => (4, 22, 92, "center", 120.0, 14.0),
+        "mic" | "cam" | "deck" | "wheel" | "pedals" | "stick" | "pad" | "audio" | "gadget" | "keyboard" | "mouse" => (4, 22, 92, "center", 120.0, 14.0),
         _ => (10, 66, 80, "center", 190.0, 20.0),
     };
     let size = fit_size(&m.vol, width, max, 8.0);

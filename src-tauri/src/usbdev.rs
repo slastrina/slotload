@@ -24,6 +24,8 @@ pub struct Device {
     /// bDeviceClass, and every interface's bInterfaceClass
     pub class: u8,
     pub interfaces: Vec<u8>,
+    /// HID boot protocols its interfaces declare: 1 keyboard, 2 mouse (brand-independent)
+    pub boot: Vec<u8>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -138,14 +140,23 @@ pub fn classify(d: &Device) -> Option<Class> {
         return c("audio", label);
     }
 
+    // Keyboards and mice: by name, else by the boot protocol their HID interface declares (a
+    // wireless receiver declares both, so it's caught by name first)
+    if any(&["receiver", "dongle", "unifying", "bolt", "lightspeed"]) {
+        return c("gadget", "Wireless receiver");
+    }
+    if any(&["mouse", "mice", "trackball", "trackpad"]) {
+        return c("mouse", if has("trackball") { "Trackball" } else { "Mouse" });
+    }
+    if any(&["keyboard", "keychron", "keeb", "numpad", "keypad"]) || (iface(HID) && d.boot.contains(&1)) {
+        return c("keyboard", if any(&["numpad", "keypad"]) { "Keypad" } else { "Keyboard" });
+    }
+    if iface(HID) && d.boot.contains(&2) {
+        return c("mouse", "Mouse");
+    }
+
     // Anything else: a USB device, described as best we can
-    let label = if has("keyboard") {
-        "Keyboard"
-    } else if any(&["mouse", "trackball"]) {
-        "Mouse"
-    } else if any(&["receiver", "dongle", "unifying", "bolt"]) {
-        "Wireless receiver"
-    } else if any(&["ethernet", "lan"]) {
+    let label = if any(&["ethernet", "lan"]) {
         "Network adapter"
     } else if has("midi") {
         "MIDI device"
@@ -169,8 +180,21 @@ pub fn parse_ioreg(text: &str) -> Vec<Device> {
     let mut ids: Vec<(String, String)> = Vec::new(); // (serial, locationID) per device
     let mut stack: Vec<(usize, usize)> = Vec::new(); // (indent, device) for the devices we're inside
     let mut node = Node::Other;
+    // the interface being read: (device, class, subclass, protocol), recorded when the next node starts
+    let mut cur_if: Option<(usize, u8, u8, u8)> = None;
+    let flush_if = |cur: &mut Option<(usize, u8, u8, u8)>, devices: &mut Vec<Device>| {
+        if let Some((d, cl, sub, proto)) = cur.take() {
+            if !devices[d].interfaces.contains(&cl) {
+                devices[d].interfaces.push(cl);
+            }
+            if cl == HID && sub == 1 && (proto == 1 || proto == 2) && !devices[d].boot.contains(&proto) {
+                devices[d].boot.push(proto);
+            }
+        }
+    };
     for line in text.lines() {
         if let Some(i) = line.find("+-o ") {
+            flush_if(&mut cur_if, &mut devices);
             let rest = &line[i + 4..];
             while stack.last().is_some_and(|&(d, _)| d >= i) {
                 stack.pop();
@@ -183,6 +207,9 @@ pub fn parse_ioreg(text: &str) -> Vec<Device> {
                 node = Node::Device(devices.len() - 1);
             } else if rest.contains("<class IOUSBHostInterface") || rest.contains("<class IOUSBInterface") {
                 node = stack.last().map(|&(_, d)| Node::Interface(d)).unwrap_or(Node::Other);
+                if let Node::Interface(d) = node {
+                    cur_if = Some((d, 0, 0, 0));
+                }
             } else {
                 node = Node::Other;
             }
@@ -202,15 +229,20 @@ pub fn parse_ioreg(text: &str) -> Vec<Device> {
                 "locationID" => ids[d].1 = v.to_string(),
                 _ => {}
             },
-            Node::Interface(d) if k == "bInterfaceClass" => {
-                let cl = num() as u8;
-                if !devices[d].interfaces.contains(&cl) {
-                    devices[d].interfaces.push(cl);
+            Node::Interface(_) => {
+                if let Some(ci) = cur_if.as_mut() {
+                    match k {
+                        "bInterfaceClass" => ci.1 = num() as u8,
+                        "bInterfaceSubClass" => ci.2 = num() as u8,
+                        "bInterfaceProtocol" => ci.3 = num() as u8,
+                        _ => {}
+                    }
                 }
             }
             _ => {}
         }
     }
+    flush_if(&mut cur_if, &mut devices);
     let mut out: Vec<Device> = Vec::new();
     for (mut d, (serial, loc)) in devices.into_iter().zip(ids) {
         d.id = if serial.is_empty() { format!("loc:{loc}") } else { serial };
@@ -218,6 +250,11 @@ pub fn parse_ioreg(text: &str) -> Vec<Device> {
             for cl in d.interfaces {
                 if !o.interfaces.contains(&cl) {
                     o.interfaces.push(cl);
+                }
+            }
+            for b in d.boot {
+                if !o.boot.contains(&b) {
+                    o.boot.push(b);
                 }
             }
         } else if !d.name.is_empty() {
@@ -248,15 +285,19 @@ fn read() -> Vec<Device> {
             let base = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
             // its interfaces are the "<device>:<config>.<n>" entries beside it
             let prefix = format!("{base}:");
-            let interfaces = entries
+            let ifs: Vec<(u8, u8, u8)> = entries
                 .iter()
                 .filter(|q| q.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&prefix)))
-                .filter_map(|q| std::fs::read_to_string(q.join("bInterfaceClass")).ok())
-                .filter_map(|s| u8::from_str_radix(s.trim(), 16).ok())
+                .map(|q| {
+                    let h = |f: &str| std::fs::read_to_string(q.join(f)).ok().and_then(|s| u8::from_str_radix(s.trim(), 16).ok()).unwrap_or(0);
+                    (h("bInterfaceClass"), h("bInterfaceSubClass"), h("bInterfaceProtocol"))
+                })
                 .collect();
+            let interfaces = ifs.iter().map(|i| i.0).collect();
+            let boot = ifs.iter().filter(|i| i.0 == HID && i.1 == 1 && (i.2 == 1 || i.2 == 2)).map(|i| i.2).collect();
             let serial = get("serial");
             let id = if serial.is_empty() { format!("loc:{base}") } else { serial };
-            v.push(Device { id, name, vendor, product: hex("idProduct"), class: hex("bDeviceClass") as u8, interfaces });
+            v.push(Device { id, name, vendor, product: hex("idProduct"), class: hex("bDeviceClass") as u8, interfaces, boot });
         }
         v
     }
@@ -396,7 +437,7 @@ mod tests {
         assert_eq!(kind("Pixel 8", 0x18d1, &[255]), Some("phone"));
         assert_eq!(kind("SAMSUNG_Android", 0x04e8, &[6, 255]), Some("phone"));
         assert_eq!(kind("Magic Keyboard", 0x05ac, &[3]), None);
-        assert_eq!(kind("Samsung Keyboard", 0x04e8, &[3]), Some("gadget"));
+        assert_eq!(kind("Samsung Keyboard", 0x04e8, &[3]), Some("keyboard"));
     }
 
     #[test]
@@ -420,6 +461,47 @@ mod tests {
         assert_eq!(kind("VKBsim Gladiator EVO R", 0x231d, &[3]), Some("stick"));
         assert_eq!(kind("Xbox Wireless Controller", 0x045e, &[255]), Some("pad"));
         assert_eq!(kind("DualSense Wireless Controller", 0x054c, &[1, 3]), Some("pad"));
+    }
+
+    fn boot(name: &str, vendor: u32, protos: &[u8]) -> Option<&'static str> {
+        classify(&Device { id: "x".into(), name: name.into(), vendor, interfaces: vec![3], boot: protos.to_vec(), ..Default::default() }).map(|c| c.kind)
+    }
+
+    #[test]
+    fn keyboards_and_mice() {
+        assert_eq!(boot("Keychron K8 Max", 0x3434, &[1, 2]), Some("keyboard"));
+        assert_eq!(boot("K2 HE", 0x3434, &[1]), Some("keyboard"));
+        assert_eq!(boot("Gaming Mouse", 0x1532, &[1, 2]), Some("mouse"));
+        assert_eq!(boot("G502 HERO", 0x046d, &[2]), Some("mouse"));
+        assert_eq!(boot("USB Receiver", 0x046d, &[1, 2]), Some("gadget"));
+        assert_eq!(boot("Some HID Thing", 0x1234, &[]), Some("gadget"));
+    }
+
+    #[test]
+    fn reads_boot_protocols() {
+        let text = r#"+-o Keychron K8 Max@01100000  <class IOUSBHostDevice, id 0x1, registered>
+  | {
+  |   "USB Product Name" = "Keychron K8 Max"
+  |   "idVendor" = 13364
+  |   "locationID" = 17825792
+  | }
+  +-o IOUSBHostInterface@0  <class IOUSBHostInterface, id 0x2, registered>
+  |   {
+  |     "bInterfaceProtocol" = 1
+  |     "bInterfaceClass" = 3
+  |     "bInterfaceSubClass" = 1
+  |   }
+  +-o IOUSBHostInterface@1  <class IOUSBHostInterface, id 0x3, registered>
+      {
+        "bInterfaceClass" = 3
+        "bInterfaceSubClass" = 0
+        "bInterfaceProtocol" = 0
+      }
+"#;
+        let d = parse_ioreg(text);
+        assert_eq!(d[0].interfaces, [3]);
+        assert_eq!(d[0].boot, [1]);
+        assert_eq!(classify(&d[0]).unwrap().kind, "keyboard");
     }
 
     #[test]

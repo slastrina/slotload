@@ -2,6 +2,16 @@
 // the tray's "Try an animation" menu, and handy when designing a pack.
 
 export const SAMPLES = {
+  dev_keyboard: {
+    kind: 'keyboard', vol: 'Keychron K8 Max', kindLabel: 'Keyboard', app: '', run: '', accent: '#9fb0ff',
+    caption: 'Connected over USB',
+    label: { body: '#2a2d33', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'K8', font: 'grotesk', weight: 700, size: 10, color: '#e8eaee', x: 4, y: 14, w: 92, align: 'center' }] },
+  },
+  dev_mouse: {
+    kind: 'mouse', vol: 'Gaming Mouse', kindLabel: 'Mouse', app: '', run: '', accent: '#5ad1c4',
+    caption: 'Connected over USB',
+    label: { body: '#2a2d33', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'M1', font: 'grotesk', weight: 700, size: 9, color: '#e8eaee', x: 4, y: 10, w: 92, align: 'center' }] },
+  },
   dev_mic: {
     kind: 'mic', vol: 'Yeti Stereo Microphone', kindLabel: 'Microphone', app: '', run: '', accent: '#ff8a65',
     caption: 'Connected over USB',

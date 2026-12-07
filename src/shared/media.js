@@ -24,13 +24,15 @@ export const DIMS = {
   pad: { w: 260, h: 170, lb: { l: 36, t: 15, w: 28, h: 18, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
   audio: { w: 240, h: 120, lb: { l: 6, t: 14, w: 38, h: 30, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
   gadget: { w: 180, h: 130, lb: { l: 8, t: 54, w: 58, h: 30, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  keyboard: { w: 300, h: 124, lb: { l: 58, t: 6, w: 38, h: 12, r: '3px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  mouse: { w: 130, h: 200, lb: { l: 24, t: 64, w: 52, h: 11, r: '3px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
 };
 
 /** A UMD's outline in its 220 x 222 box (see the drawing in renderMedia). */
 export const UMD_PATH = 'M 3 150 L 3 143 Q 3 137 10.6 136 A 105.5 105.5 0 1 1 209.4 136 Q 217 137 217 143 L 217 199 Q 217 213 204 215.5 Q 110 228 16 215.5 Q 3 213 3 199 Z';
 
 /** Kinds that sit on the desk with a cable into the hub, rather than going into a slot. */
-export const TETHERED = new Set(['player', 'reader', 'phone', 'hdd', 'mic', 'cam', 'deck', 'wheel', 'pedals', 'stick', 'pad', 'audio', 'gadget']);
+export const TETHERED = new Set(['player', 'reader', 'phone', 'hdd', 'mic', 'cam', 'deck', 'wheel', 'pedals', 'stick', 'pad', 'audio', 'gadget', 'keyboard', 'mouse']);
 /** Tethered kinds that are a drive (they mount and get the files card); the rest just connect. */
 export const TETHERED_DRIVES = new Set(['player', 'reader', 'hdd']);
 // DVDs and Blu-rays are drawn like CDs, with their own disc surface
@@ -105,7 +107,7 @@ export function renderMedia(kind, design = {}, opts = {}) {
   const variant = DIMS[kind] ? kind : 'floppy';
   const k = driveOf(variant);
   const d = DIMS[variant];
-  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea', zip: '#2a3550', sd: '#1d1f24', player: '#e8e8e4', reader: '#2b2c30', phone: '#1d1f24', hdd: '#2a2d33', mic: '#2b2e35', cam: '#1d1f24', deck: '#1b1c20', wheel: '#22252b', pedals: '#3a3e46', stick: '#2a2d33', pad: '#2a2d33', audio: '#8f2a2a', gadget: '#3a3f48' }[k];
+  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea', zip: '#2a3550', sd: '#1d1f24', player: '#e8e8e4', reader: '#2b2c30', phone: '#1d1f24', hdd: '#2a2d33', mic: '#2b2e35', cam: '#1d1f24', deck: '#1b1c20', wheel: '#22252b', pedals: '#3a3e46', stick: '#2a2d33', pad: '#2a2d33', audio: '#8f2a2a', gadget: '#3a3f48', keyboard: '#2a2d33', mouse: '#2a2d33' }[k];
   const paper = design.labelBg || '#fbf8ef';
   const lined = (design.lined ?? true) && k === 'floppy';
   const root = el('div', `position:relative;width:${d.w}px;height:${d.h}px;font-family:Inter,sans-serif;color:#1b1c1f`);
@@ -304,6 +306,35 @@ const DEVICE_ART = {
     ${[0, 1, 2, 3, 4].map((i) => `<rect x="${108}" y="${86 - i * 9}" width="10" height="6" rx="1.5" fill="${i > 3 ? '#ff5f5f' : i > 2 ? '#ffd166' : '#7dffb0'}"/>`).join('')}
     <circle cx="30" cy="94" r="12" fill="#16181c"/><circle cx="30" cy="94" r="5" fill="#000"/>
     <circle cx="66" cy="94" r="12" fill="#16181c"/><circle cx="66" cy="94" r="5" fill="#000"/>`),
+  keyboard: (b, d) => {
+    // A tenkeyless board: function row, five rows of keys, the arrow cluster on the right
+    const keys = [];
+    const k = (x, y, w, c = '#3e424b') => keys.push(`<rect x="${x}" y="${y}" width="${w}" height="13" rx="2.5" fill="#15161a"/><rect x="${x + 1}" y="${y}" width="${w - 2}" height="11" rx="2" fill="${c}"/>`);
+    const u = 14.6, x0 = 10, y0 = 30;
+    k(x0, 12, u, '#ff8a65'); for (let i = 0; i < 12; i++) k(x0 + u * (1.5 + i + Math.floor(i / 4) * 0.4), 12, u);
+    const rows = [[13, 2], [13.5, 1.5], [12.75, 1.75], [12.25, 2.25]];
+    rows.forEach(([n, last], r) => {
+      let x = x0;
+      const first = [1, 1.5, 1.75, 2.25][r];
+      k(x, y0 + r * 16, u * first - 1); x += u * first;
+      for (let i = 0; i < 12 - (r > 1 ? r - 1 : 0); i++) { k(x, y0 + r * 16, u - 1); x += u; }
+      k(x, y0 + r * 16, Math.max(u, 238 - x) - 1, r === 2 ? '#7b93ff' : '#4a4f59');
+    });
+    k(x0, y0 + 64, u * 1.25 - 1); k(x0 + u * 1.25, y0 + 64, u * 1.25 - 1); k(x0 + u * 2.5, y0 + 64, u * 1.25 - 1);
+    k(x0 + u * 3.75, y0 + 64, u * 6.25 - 1, '#4a4f59'); k(x0 + u * 10, y0 + 64, u * 1.25 - 1); k(x0 + u * 11.25, y0 + 64, u * 1.25 - 1); k(x0 + u * 12.5, y0 + 64, u * 1.5 - 1);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) k(244 + i * u, y0 + r * 16, u - 1);
+    k(244 + u, y0 + 48, u - 1); for (let i = 0; i < 3; i++) k(244 + i * u, y0 + 64, u - 1);
+    return svg(d, `<defs>${SHINE}</defs>
+      <rect x="0" y="0" width="300" height="124" rx="12" fill="${b}"/><rect x="0" y="0" width="300" height="124" rx="12" fill="url(#dvShine)"/>
+      <rect x="1" y="1" width="298" height="122" rx="11" fill="none" stroke="rgba(255,255,255,0.1)"/>
+      ${keys.join('')}`);
+  },
+  mouse: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <path d="M 65 4 Q 120 4 124 70 L 126 140 Q 126 196 65 196 Q 4 196 4 140 L 6 70 Q 10 4 65 4 Z" fill="${b}"/>
+    <path d="M 65 4 Q 120 4 124 70 L 126 140 Q 126 196 65 196 Q 4 196 4 140 L 6 70 Q 10 4 65 4 Z" fill="url(#dvShine)"/>
+    <path d="M 65 6 L 65 88 M 8 88 Q 65 100 122 88" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="2"/>
+    <rect x="58" y="24" width="14" height="34" rx="7" fill="#15161a"/><rect x="61" y="28" width="8" height="26" rx="4" fill="#4a4f59"/>
+    <circle cx="65" cy="176" r="3" fill="#5ad1c4"/>`),
   gadget: (b, d) => svg(d, `<defs>${SHINE}</defs>
     <rect x="0" y="0" width="180" height="130" rx="18" fill="${b}"/><rect x="0" y="0" width="180" height="130" rx="18" fill="url(#dvShine)"/>
     <g transform="translate(140 40)" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="3" stroke-linecap="round">

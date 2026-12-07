@@ -117,8 +117,8 @@ pub fn load(bundled: Option<&Path>, user: &Path) -> (Vec<Pack>, Vec<String>) {
 }
 
 /// The built-in kinds; pack ids can't take these names.
-pub const BUILT_IN: [&str; 21] = [
-    "floppy", "cd", "dvd", "bd", "usb", "umd", "zip", "sd", "player", "reader", "phone", "hdd", "mic", "cam", "deck", "wheel", "pedals", "stick", "pad", "audio", "gadget",
+pub const BUILT_IN: [&str; 23] = [
+    "floppy", "cd", "dvd", "bd", "usb", "umd", "zip", "sd", "player", "reader", "phone", "hdd", "mic", "cam", "deck", "wheel", "pedals", "stick", "pad", "audio", "gadget", "keyboard", "mouse",
 ];
 
 fn load_one(dir: &Path, source: &str) -> Result<Pack, String> {

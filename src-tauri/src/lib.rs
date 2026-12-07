@@ -179,7 +179,7 @@ fn play(app: &AppHandle, event: &str, payload: serde_json::Value) {
 /// Plugs into the hub: USB sticks, and the devices that come with a cable (music players,
 /// e-readers, phones, portable drives, microphones, wheels, ...), directly or as a pack's base.
 fn uses_hub(st: &State, m: &Media) -> bool {
-    const HUB: [&str; 14] = ["usb", "player", "reader", "phone", "hdd", "mic", "cam", "deck", "wheel", "pedals", "stick", "pad", "audio", "gadget"];
+    const HUB: [&str; 16] = ["usb", "player", "reader", "phone", "hdd", "mic", "cam", "deck", "wheel", "pedals", "stick", "pad", "audio", "gadget", "keyboard", "mouse"];
     if HUB.contains(&m.kind.as_str()) {
         return true;
     }
@@ -1055,8 +1055,8 @@ pub fn run() {
                 }
                 usbdev::Change::Arrived(d) => {
                     let Some(m) = as_media(&d) else { return };
-                    // Plain USB devices (keyboards, receivers, ...) only when Settings says so
-                    if m.kind == "gadget" && !read_settings(&h, |s| s.usb_devices) {
+                    // Keyboards, mice and plain USB devices only when Settings says so
+                    if ["gadget", "keyboard", "mouse"].contains(&m.kind.as_str()) && !read_settings(&h, |s| s.usb_devices) {
                         return;
                     }
                     show_media(&h, m)

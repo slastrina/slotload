@@ -103,6 +103,13 @@ function render() {
     }
     drives.appendChild(row);
   }
+  // fade whichever edge has more devices beyond it
+  const edges = () => {
+    drives.classList.toggle('more-above', drives.scrollTop > 2);
+    drives.classList.toggle('more-below', drives.scrollTop + drives.clientHeight < drives.scrollHeight - 2);
+  };
+  drives.addEventListener('scroll', edges, { passive: true });
+  edges();
   fit();
 }
 

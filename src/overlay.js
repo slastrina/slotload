@@ -936,7 +936,7 @@ function hubDemo({ sound }) {
 
 /** The devices demo: a microphone, webcam, stream controller, wheel, pedals and a controller
  * plug in one after another, so the hub grows past its four ports, then leave. */
-const DEVICE_DEMO = ['mic', 'cam', 'deck', 'wheel', 'pedals', 'pad'];
+const DEVICE_DEMO = ['keyboard', 'mic', 'cam', 'deck', 'wheel', 'pedals'];
 function devicesDemo({ sound }) {
   const devs = DEVICE_DEMO.map((id, i) => ({ files: [], mount: `usb:demo-${i}`, demo: true, ...SAMPLES['dev_' + id] }));
   const hubOf = (port, plugged) => ({ port, others: plugged.filter((p) => p !== port).map((p) => ({ port: p, vol: devs[p].vol, label: devs[p].label, kind: devs[p].kind })) });
@@ -946,7 +946,7 @@ function devicesDemo({ sound }) {
     plugged.push(i);
     enqueue(async () => { configure({ sound }); return insertSeq(m, { demo: true, quick: true }, hub); });
   });
-  for (const i of [2, 5, 0, 4, 1, 3]) {
+  for (const i of [2, 5, 0, 4, 1, 3]) { // out in a different order
     const hub = hubOf(i, plugged.slice());
     plugged.splice(plugged.indexOf(i), 1);
     enqueue(async () => { configure({ sound }); return ejectSeq(devs[i], hub); });
