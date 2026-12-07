@@ -2,6 +2,59 @@
 // the tray's "Try an animation" menu, and handy when designing a pack.
 
 export const SAMPLES = {
+  dev_mic: {
+    kind: 'mic', vol: 'Yeti Stereo Microphone', kindLabel: 'Microphone', app: '', run: '', accent: '#ff8a65',
+    caption: 'Connected over USB',
+    label: { body: '#2b2e35', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'YETI', font: 'grotesk', weight: 700, size: 11, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_cam: {
+    kind: 'cam', vol: 'BRIO 4K', kindLabel: 'Webcam', app: '', run: '', accent: '#5ad1c4',
+    caption: 'Connected over USB',
+    label: { body: '#1d1f24', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: '4K CAM', font: 'grotesk', weight: 700, size: 10, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_deck: {
+    kind: 'deck', vol: 'Stream Deck', kindLabel: 'Stream controller', app: '', run: '', accent: '#7b93ff',
+    caption: 'Connected over USB',
+    label: { body: '#1b1c20', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'DECK', font: 'grotesk', weight: 700, size: 11, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_wheel: {
+    kind: 'wheel', vol: 'CSL DD Wheel Base', kindLabel: 'Racing wheel', app: '', run: '', accent: '#ff5f6d',
+    caption: 'Connected over USB',
+    label: { body: '#22252b', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'DD', font: 'grotesk', weight: 700, size: 22, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_pedals: {
+    kind: 'pedals', vol: 'Clubsport Pedals', kindLabel: 'Pedals', app: '', run: '', accent: '#ff9f43',
+    caption: 'Connected over USB',
+    label: { body: '#3a3e46', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'PEDALS', font: 'grotesk', weight: 700, size: 10, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_stick: {
+    kind: 'stick', vol: 'Flight Stick', kindLabel: 'Flight stick', app: '', run: '', accent: '#c58cff',
+    caption: 'Connected over USB',
+    label: { body: '#2a2d33', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'HOTAS', font: 'grotesk', weight: 700, size: 11, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_pad: {
+    kind: 'pad', vol: 'Wireless Controller', kindLabel: 'Controller', app: '', run: '', accent: '#7fe3ff',
+    caption: 'Connected over USB',
+    label: { body: '#2a2d33', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'P1', font: 'grotesk', weight: 700, size: 11, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_audio: {
+    kind: 'audio', vol: '2i2 Audio Interface', kindLabel: 'Audio interface', app: '', run: '', accent: '#ffd166',
+    caption: 'Connected over USB',
+    label: { body: '#8f2a2a', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: '2i2', font: 'grotesk', weight: 700, size: 14, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  dev_gadget: {
+    kind: 'gadget', vol: 'USB Receiver', kindLabel: 'Wireless receiver', app: '', run: '', accent: '#a8b3c7',
+    caption: 'Connected over USB',
+    label: { body: '#3a3f48', labelBg: '#16181c', lined: false, items: [{ id: 't1', type: 'text', text: 'RECEIVER', font: 'grotesk', weight: 700, size: 10, color: '#e8eaee', x: 4, y: 18, w: 92, align: 'center' }] },
+  },
+  passport: {
+    kind: 'hdd', vol: 'BACKUP_2TB', kindLabel: 'Portable drive', app: '', run: '', accent: '#8fb4ff', fs: 'exfat',
+    caption: 'Portable drive', files: [['Photos', 0], ['Projects', 0], ['Time Machine', 0], ['notes.txt', 2000]],
+    label: { body: '#2a2d33', labelBg: '#3a3f48', lined: false, items: [
+      { id: 't1', type: 'text', text: 'BACKUP', font: 'grotesk', weight: 700, size: 18, color: '#e8eaee', x: 6, y: 22, w: 88, align: 'center' },
+      { id: 't2', type: 'text', text: '2 TB', font: 'mono', size: 9, color: '#9fb0ff', x: 6, y: 62, w: 88, align: 'center', ls: '0.14em' },
+    ] },
+  },
   starfall: {
     kind: 'floppy', vol: 'STARFALL', kindLabel: '3.5" floppy', app: 'Starfall', run: 'starfall --fullscreen', accent: '#7b93ff',
     caption: 'Label and launch manifest found', signed: true,

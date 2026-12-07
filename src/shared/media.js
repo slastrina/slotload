@@ -13,13 +13,26 @@ export const DIMS = {
   player: { w: 150, h: 250, lb: { l: 10, t: 6, w: 80, h: 42, r: '6px', shadow: 'inset 0 0 0 1px rgba(0,0,0,0.25)' } },
   reader: { w: 170, h: 240, lb: { l: 9, t: 7, w: 82, h: 76, r: '3px', shadow: 'inset 0 1px 3px rgba(0,0,0,0.25)' } },
   phone: { w: 140, h: 284, lb: { l: 5, t: 3, w: 90, h: 94, r: '18px', shadow: 'none' } },
+  // USB devices that don't mount (and a portable drive that does): each with a small nameplate
+  hdd: { w: 170, h: 250, lb: { l: 10, t: 8, w: 80, h: 44, r: '8px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.35)' } },
+  mic: { w: 150, h: 270, lb: { l: 29, t: 49, w: 42, h: 15, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  cam: { w: 220, h: 150, lb: { l: 31, t: 71, w: 38, h: 17, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  deck: { w: 240, h: 180, lb: { l: 22, t: 80, w: 56, h: 16, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  wheel: { w: 260, h: 260, lb: { l: 33, t: 33, w: 34, h: 34, r: '50%', shadow: 'inset 0 1px 3px rgba(0,0,0,0.6)' } },
+  pedals: { w: 260, h: 200, lb: { l: 30, t: 82, w: 40, h: 14, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  stick: { w: 180, h: 280, lb: { l: 14, t: 79, w: 72, h: 14, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  pad: { w: 260, h: 170, lb: { l: 36, t: 15, w: 28, h: 18, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  audio: { w: 240, h: 120, lb: { l: 6, t: 14, w: 38, h: 30, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
+  gadget: { w: 180, h: 130, lb: { l: 8, t: 54, w: 58, h: 30, r: '4px', shadow: 'inset 0 1px 2px rgba(0,0,0,0.5)' } },
 };
 
 /** A UMD's outline in its 220 x 222 box (see the drawing in renderMedia). */
 export const UMD_PATH = 'M 3 150 L 3 143 Q 3 137 10.6 136 A 105.5 105.5 0 1 1 209.4 136 Q 217 137 217 143 L 217 199 Q 217 213 204 215.5 Q 110 228 16 215.5 Q 3 213 3 199 Z';
 
 /** Kinds that sit on the desk with a cable into the hub, rather than going into a slot. */
-export const TETHERED = new Set(['player', 'reader', 'phone']);
+export const TETHERED = new Set(['player', 'reader', 'phone', 'hdd', 'mic', 'cam', 'deck', 'wheel', 'pedals', 'stick', 'pad', 'audio', 'gadget']);
+/** Tethered kinds that are a drive (they mount and get the files card); the rest just connect. */
+export const TETHERED_DRIVES = new Set(['player', 'reader', 'hdd']);
 // DVDs and Blu-rays are drawn like CDs, with their own disc surface
 DIMS.dvd = DIMS.cd;
 DIMS.bd = DIMS.cd;
@@ -92,7 +105,7 @@ export function renderMedia(kind, design = {}, opts = {}) {
   const variant = DIMS[kind] ? kind : 'floppy';
   const k = driveOf(variant);
   const d = DIMS[variant];
-  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea', zip: '#2a3550', sd: '#1d1f24', player: '#e8e8e4', reader: '#2b2c30', phone: '#1d1f24' }[k];
+  const body = design.body || { floppy: '#2d4fb3', cd: '#c9ced4', usb: '#f06a2a', umd: '#e6e7ea', zip: '#2a3550', sd: '#1d1f24', player: '#e8e8e4', reader: '#2b2c30', phone: '#1d1f24', hdd: '#2a2d33', mic: '#2b2e35', cam: '#1d1f24', deck: '#1b1c20', wheel: '#22252b', pedals: '#3a3e46', stick: '#2a2d33', pad: '#2a2d33', audio: '#8f2a2a', gadget: '#3a3f48' }[k];
   const paper = design.labelBg || '#fbf8ef';
   const lined = (design.lined ?? true) && k === 'floppy';
   const root = el('div', `position:relative;width:${d.w}px;height:${d.h}px;font-family:Inter,sans-serif;color:#1b1c1f`);
@@ -146,6 +159,7 @@ export function renderMedia(kind, design = {}, opts = {}) {
     root.appendChild(el('div', 'position:absolute;right:-2px;top:28%;width:3px;height:14%;border-radius:2px;background:#3a3d44'));
     root.appendChild(el('div', `position:absolute;inset:0;border-radius:26px;background:${body};box-shadow:inset 0 0 0 2px #3a3d44, inset 0 0 0 4px #0c0d10`));
   }
+  if (DEVICE_ART[k]) root.appendChild(el('div', 'position:absolute;inset:0', DEVICE_ART[k](body, d)));
   if (k === 'sd') {
     // The label side of a card held to go in: the contact edge (with its clipped corner) at the
     // bottom, since the card drops into the reader bottom first. The contacts themselves are on
@@ -218,6 +232,87 @@ export function renderMedia(kind, design = {}, opts = {}) {
   if (opts.led && parts.led) setLed(parts.led, true);
   return { el: root, parts };
 }
+
+// The new USB devices, drawn as SVG in their DIMS box (no branding, like the others).
+const svg = (d, inner) => `<svg viewBox="0 0 ${d.w} ${d.h}" width="${d.w}" height="${d.h}" style="display:block;overflow:visible">${inner}</svg>`;
+const SHINE = '<linearGradient id="dvShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.25"/></linearGradient>';
+const DEVICE_ART = {
+  hdd: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <rect x="0" y="0" width="170" height="250" rx="20" fill="${b}"/><rect x="0" y="0" width="170" height="250" rx="20" fill="url(#dvShine)"/>
+    <rect x="1" y="1" width="168" height="248" rx="19" fill="none" stroke="rgba(255,255,255,0.12)"/>
+    <rect x="16" y="150" width="138" height="70" rx="10" fill="rgba(0,0,0,0.18)"/>
+    ${[0, 1, 2, 3, 4].map((i) => `<rect x="24" y="${160 + i * 11}" width="122" height="4" rx="2" fill="rgba(255,255,255,0.06)"/>`).join('')}
+    <circle cx="85" cy="236" r="3" fill="#7dffb0" opacity="0.9"/>`),
+  mic: (b, d) => svg(d, `<defs>${SHINE}<pattern id="dvMesh" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="rgba(0,0,0,0.55)"/></pattern></defs>
+    <ellipse cx="75" cy="256" rx="62" ry="13" fill="#1d1f24"/><ellipse cx="75" cy="252" rx="60" ry="11" fill="#2f3239"/>
+    <rect x="69" y="196" width="12" height="56" rx="4" fill="#3a3d44"/>
+    <path d="M 20 112 L 20 170 Q 20 206 75 206 Q 130 206 130 170 L 130 112" fill="none" stroke="#3a3d44" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="20" cy="140" r="9" fill="#4a4e57"/><circle cx="130" cy="140" r="9" fill="#4a4e57"/>
+    <rect x="32" y="6" width="86" height="192" rx="43" fill="${b}"/><rect x="32" y="6" width="86" height="192" rx="43" fill="url(#dvShine)"/>
+    <rect x="38" y="12" width="74" height="112" rx="37" fill="#9aa0aa"/><rect x="38" y="12" width="74" height="112" rx="37" fill="url(#dvMesh)"/>
+    <rect x="34" y="122" width="82" height="5" fill="rgba(255,255,255,0.18)"/>
+    <circle cx="75" cy="186" r="4" fill="#ff5f5f"/>`),
+  cam: (b, d) => svg(d, `<defs>${SHINE}<radialGradient id="dvGlass" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#4a5a8a"/><stop offset="0.45" stop-color="#121628"/><stop offset="1" stop-color="#050608"/></radialGradient></defs>
+    <path d="M 74 90 L 146 90 L 166 150 L 54 150 Z" fill="#26282e"/><rect x="54" y="140" width="112" height="10" rx="3" fill="#1b1c20"/>
+    <rect x="8" y="12" width="204" height="84" rx="42" fill="${b}"/><rect x="8" y="12" width="204" height="84" rx="42" fill="url(#dvShine)"/>
+    <circle cx="110" cy="54" r="32" fill="#0c0d10"/><circle cx="110" cy="54" r="24" fill="url(#dvGlass)"/>
+    <circle cx="110" cy="54" r="9" fill="#05060a"/><circle cx="102" cy="46" r="4" fill="rgba(255,255,255,0.55)"/>
+    <circle cx="168" cy="36" r="3.5" fill="#7dffb0"/>
+    ${[0, 1, 2].map((i) => `<circle cx="${40 + i * 8}" cy="54" r="1.6" fill="rgba(0,0,0,0.6)"/>`).join('')}`),
+  deck: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <path d="M 30 136 L 210 136 L 226 180 L 14 180 Z" fill="#26282e"/>
+    <rect x="0" y="0" width="240" height="140" rx="16" fill="${b}"/><rect x="0" y="0" width="240" height="140" rx="16" fill="url(#dvShine)"/>
+    ${Array.from({ length: 15 }, (_, i) => {
+      const x = 19 + (i % 5) * 42, y = 10 + Math.floor(i / 5) * 42;
+      const c = ['#7b93ff', '#ff5fa2', '#5ad1c4', '#ffd166', '#c58cff'][(i * 7) % 5];
+      return `<rect x="${x}" y="${y}" width="34" height="34" rx="7" fill="#0d0e11"/><rect x="${x + 3}" y="${y + 3}" width="28" height="28" rx="5" fill="${c}" opacity="0.85"/><rect x="${x + 3}" y="${y + 3}" width="28" height="12" rx="5" fill="#fff" opacity="0.18"/>`;
+    }).join('')}`),
+  wheel: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <rect x="58" y="96" width="14" height="60" rx="5" fill="#3a3d44"/><rect x="188" y="96" width="14" height="60" rx="5" fill="#3a3d44"/>
+    <circle cx="130" cy="130" r="112" fill="none" stroke="${b}" stroke-width="24"/>
+    <circle cx="130" cy="130" r="112" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="2"/>
+    <rect x="124" y="6" width="12" height="24" rx="3" fill="#ff5f5f"/>
+    <path d="M 22 140 L 90 150 L 90 120 L 24 112 Z" fill="${b}"/><path d="M 238 140 L 170 150 L 170 120 L 236 112 Z" fill="${b}"/>
+    <path d="M 112 170 L 148 170 L 142 236 L 118 236 Z" fill="${b}"/>
+    <circle cx="130" cy="130" r="50" fill="#1b1c20"/><circle cx="130" cy="130" r="50" fill="url(#dvShine)"/>
+    ${[[96, 112], [164, 112], [96, 150], [164, 150]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#5ad1c4" opacity="0.8"/>`).join('')}`),
+  pedals: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <rect x="0" y="158" width="260" height="42" rx="10" fill="#1b1c20"/><rect x="0" y="158" width="260" height="42" rx="10" fill="url(#dvShine)"/>
+    ${[22, 102, 182].map((x, i) => `<rect x="${x + 20}" y="108" width="16" height="56" rx="4" fill="#4a4e57"/>
+      <g transform="rotate(${[-4, 0, 4][i]} ${x + 28} 70)"><rect x="${x}" y="${20 + i * 4}" width="56" height="${100 - i * 4}" rx="10" fill="${b}"/><rect x="${x}" y="${20 + i * 4}" width="56" height="${100 - i * 4}" rx="10" fill="url(#dvShine)"/>
+      ${[0, 1, 2, 3, 4].map((j) => `<rect x="${x + 8}" y="${32 + i * 4 + j * 16}" width="40" height="5" rx="2" fill="rgba(0,0,0,0.35)"/>`).join('')}</g>`).join('')}`),
+  stick: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <rect x="0" y="210" width="180" height="70" rx="16" fill="#1b1c20"/><rect x="0" y="210" width="180" height="70" rx="16" fill="url(#dvShine)"/>
+    <circle cx="26" cy="232" r="6" fill="#ff5f5f"/><circle cx="154" cy="232" r="6" fill="#5ad1c4"/>
+    <path d="M 58 214 Q 90 160 122 214 Z" fill="#111215"/>
+    <rect x="82" y="96" width="16" height="104" rx="6" fill="#4a4e57"/>
+    <path d="M 60 120 Q 52 60 64 22 Q 90 -6 116 22 Q 128 60 120 120 Q 90 132 60 120 Z" fill="${b}"/>
+    <path d="M 60 120 Q 52 60 64 22 Q 90 -6 116 22 Q 128 60 120 120 Q 90 132 60 120 Z" fill="url(#dvShine)"/>
+    <circle cx="90" cy="26" r="9" fill="#111215"/><circle cx="90" cy="26" r="4" fill="#6a6f7a"/>
+    <rect x="62" y="44" width="10" height="20" rx="4" fill="#ff5f5f"/>`),
+  pad: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <path d="M 60 20 L 200 20 Q 240 20 252 70 L 258 120 Q 262 162 228 164 Q 206 166 190 130 L 178 112 L 82 112 L 70 130 Q 54 166 32 164 Q -2 162 2 120 L 8 70 Q 20 20 60 20 Z" fill="${b}"/>
+    <path d="M 60 20 L 200 20 Q 240 20 252 70 L 258 120 Q 262 162 228 164 Q 206 166 190 130 L 178 112 L 82 112 L 70 130 Q 54 166 32 164 Q -2 162 2 120 L 8 70 Q 20 20 60 20 Z" fill="url(#dvShine)"/>
+    <rect x="44" y="52" width="14" height="40" rx="3" fill="#111215"/><rect x="31" y="65" width="40" height="14" rx="3" fill="#111215"/>
+    ${[[204, 52, '#5ad1c4'], [224, 72, '#ff5f5f'], [184, 72, '#7b93ff'], [204, 92, '#ffd166']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="9" fill="${c}"/>`).join('')}
+    <circle cx="96" cy="100" r="15" fill="#111215"/><circle cx="96" cy="100" r="9" fill="#3a3d44"/>
+    <circle cx="164" cy="100" r="15" fill="#111215"/><circle cx="164" cy="100" r="9" fill="#3a3d44"/>`),
+  audio: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <rect x="0" y="0" width="240" height="120" rx="14" fill="${b}"/><rect x="0" y="0" width="240" height="120" rx="14" fill="url(#dvShine)"/>
+    <circle cx="150" cy="58" r="26" fill="#16181c"/><circle cx="150" cy="58" r="20" fill="#2f3239"/><rect x="148" y="40" width="4" height="12" rx="2" fill="#e8eaee"/>
+    <circle cx="208" cy="58" r="18" fill="#16181c"/><circle cx="208" cy="58" r="13" fill="#2f3239"/><rect x="206" y="46" width="4" height="9" rx="2" fill="#e8eaee"/>
+    ${[0, 1, 2, 3, 4].map((i) => `<rect x="${108}" y="${86 - i * 9}" width="10" height="6" rx="1.5" fill="${i > 3 ? '#ff5f5f' : i > 2 ? '#ffd166' : '#7dffb0'}"/>`).join('')}
+    <circle cx="30" cy="94" r="12" fill="#16181c"/><circle cx="30" cy="94" r="5" fill="#000"/>
+    <circle cx="66" cy="94" r="12" fill="#16181c"/><circle cx="66" cy="94" r="5" fill="#000"/>`),
+  gadget: (b, d) => svg(d, `<defs>${SHINE}</defs>
+    <rect x="0" y="0" width="180" height="130" rx="18" fill="${b}"/><rect x="0" y="0" width="180" height="130" rx="18" fill="url(#dvShine)"/>
+    <g transform="translate(140 40)" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="3" stroke-linecap="round">
+      <path d="M 0 -26 L 0 28"/><path d="M -6 -18 L 0 -28 L 6 -18" fill="rgba(255,255,255,0.7)"/>
+      <path d="M 0 14 L -14 4 L -14 -6"/><circle cx="-14" cy="-9" r="3" fill="rgba(255,255,255,0.7)"/>
+      <path d="M 0 6 L 13 -4 L 13 -12"/><rect x="10" y="-17" width="6" height="6" fill="rgba(255,255,255,0.7)"/>
+      <circle cx="0" cy="31" r="4" fill="rgba(255,255,255,0.7)"/></g>
+    <circle cx="160" cy="112" r="3" fill="#7dffb0"/>`),
+};
 
 export function setLed(led, on) {
   if (!led) return;

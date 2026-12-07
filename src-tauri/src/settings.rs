@@ -34,6 +34,8 @@ pub struct Settings {
     pub hidden_devices: Vec<HiddenDevice>,
     /// "Open with" per kind of content ("audio-cd", "dvd-video", ...)
     pub open_with: std::collections::BTreeMap<String, OpenRule>,
+    /// Show plain USB devices too (keyboards, mice, receivers, anything not recognised)
+    pub usb_devices: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -88,6 +90,7 @@ impl Default for Settings {
             trusted_keys: vec![],
             hidden_devices: vec![],
             open_with: Default::default(),
+            usb_devices: true,
         }
     }
 }

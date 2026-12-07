@@ -30,6 +30,9 @@ pub struct Volume {
     /// The filesystem's own ID where reported (macOS: VolumeUUID, which FAT and exFAT get from
     /// their serial number), so a drive is recognised again when it comes back
     pub uuid: String,
+    /// An external disk the platform calls fixed rather than removable (a portable hard drive or
+    /// SSD rather than a stick), where reported (macOS)
+    pub fixed: bool,
 }
 
 impl Volume {
@@ -95,7 +98,7 @@ pub fn read(disks: &mut Disks) -> BTreeMap<PathBuf, Volume> {
         };
         out.insert(
             mount.clone(),
-            Volume { mount, name, fs, total: d.total_space(), free: d.available_space(), media_name: String::new(), protocol: String::new(), uuid: String::new() },
+            Volume { mount, name, fs, total: d.total_space(), free: d.available_space(), media_name: String::new(), protocol: String::new(), uuid: String::new(), fixed: false },
         );
     }
     out
@@ -137,6 +140,7 @@ pub fn describe(v: &mut Volume) -> bool {
         let internal = plist_bool(&plist, "Internal").unwrap_or(false);
         let removable = plist_bool(&plist, "Removable").unwrap_or(false) || plist_bool(&plist, "RemovableMedia").unwrap_or(false);
         let image = v.protocol == "Disk Image" || plist_string(&plist, "Protocol").as_deref() == Some("Disk Image");
+        v.fixed = !internal && !removable && !v.is_optical();
         !image && (!internal || removable || v.is_optical())
     }
     #[cfg(not(target_os = "macos"))]
@@ -221,7 +225,7 @@ mod tests {
     use super::*;
 
     fn vol(m: &str) -> Volume {
-        Volume { mount: m.into(), name: m.into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new() }
+        Volume { mount: m.into(), name: m.into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new(), fixed: false }
     }
 
     #[test]

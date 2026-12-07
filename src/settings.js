@@ -39,6 +39,8 @@ const DEMO_INFO = {
   pocket: ['Music player', 'Cabled into the hub'],
   phone: ['Phone', 'iPhone or Android, over USB'],
   ereader: ['E-reader', 'Cabled into the hub'],
+  passport: ['Portable drive', 'Hard drive or SSD, cabled into the hub'],
+  devices: ['USB devices', 'Mic, webcam, stream deck, wheel, pedals, controller: the hub grows'],
 };
 
 /** A piece of media drawn to fit a box. */
@@ -66,6 +68,7 @@ const VIEWS = {
       ${row('launchLogin', 'Start with your computer', 'Slotload opens in the menu bar when you log in.')}
       ${row('sound', 'Insert sounds', 'The drive noises: floppy seeks, CD spin-up, the USB chime.')}
       ${row('askBeforeLaunch', 'Ask before launching', 'A label with a launch command asks before it runs. A label can\'t turn this off.')}
+      ${row('usbDevices', 'Show other USB devices', 'Keyboards, mice, receivers and anything Slotload doesn\'t recognise plug into the hub too. Phones, webcams, mics, stream decks and sim gear always show.')}
       ${row('paused', 'Pause animations', 'Drives are still watched and listed in the menu; nothing plays.')}
     </div>`,
 
@@ -218,6 +221,12 @@ function render() {
     ['#3a6df0', '#f06a2a', '#2fbf71', '#7c4dff'].forEach((c) => hub.querySelector('.art').appendChild(art('usb', { body: c, labelBg: '#fff', items: [] }, 80)));
     hub.addEventListener('click', () => invoke('try_demo', { id: 'hub' }));
     g.appendChild(hub);
+    const devs = document.createElement('button');
+    devs.className = 'demo';
+    devs.innerHTML = '<div class="art" style="gap:6px"></div><div style="display:flex;flex-direction:column;gap:2px"><b>USB devices</b><span>Six devices in: the hub grows past four ports</span></div><span class="play">▶ Play</span>';
+    ['dev_mic', 'dev_wheel', 'dev_pad'].forEach((id) => devs.querySelector('.art').appendChild(art(SAMPLES[id].kind, SAMPLES[id].label, 64)));
+    devs.addEventListener('click', () => invoke('try_demo', { id: 'devices' }));
+    g.appendChild(devs);
   }
   if (section === 'media') {
     // Each pack's media as it will look: its label template on its base media, or its own image
@@ -230,7 +239,7 @@ function render() {
       else box.innerHTML = `<span class="dot" style="background:${esc(p.accent)}"></span>`;
     }
     const k = document.getElementById('kinds');
-    const KINDS = [['floppy', '3.5" floppy', '1.44 MB disks'], ['zip', 'Zip disk', 'Iomega 100 / 250'], ['cd', 'CD-ROM', 'Optical, up to 900 MB'], ['dvd', 'DVD', 'Optical, up to 8.5 GB'], ['bd', 'Blu-ray', 'Optical, bigger'], ['sd', 'SD card', 'Card readers'], ['usb', 'USB drive', 'Into the hub'], ['umd', 'PSP UMD', 'PSP UMD streamer'], ['player', 'Music player', 'Cable into the hub'], ['reader', 'E-reader', 'Cable into the hub'], ['phone', 'Phone or tablet', 'iPhone, iPad, Android']];
+    const KINDS = [['floppy', '3.5" floppy', '1.44 MB disks'], ['zip', 'Zip disk', 'Iomega 100 / 250'], ['cd', 'CD-ROM', 'Optical, up to 900 MB'], ['dvd', 'DVD', 'Optical, up to 8.5 GB'], ['bd', 'Blu-ray', 'Optical, bigger'], ['sd', 'SD card', 'Card readers'], ['usb', 'USB drive', 'Into the hub'], ['umd', 'PSP UMD', 'PSP UMD streamer'], ['player', 'Music player', 'Cable into the hub'], ['reader', 'E-reader', 'Cable into the hub'], ['phone', 'Phone or tablet', 'iPhone, iPad, Android'], ['hdd', 'Portable drive', 'Hard drives and SSDs'], ['mic', 'Microphone', 'USB mics'], ['cam', 'Webcam', 'USB cameras'], ['deck', 'Stream controller', 'Button decks'], ['wheel', 'Racing wheel', 'Wheels, shifters, handbrakes'], ['pedals', 'Pedals', 'Racing and rudder pedals'], ['stick', 'Flight stick', 'Joysticks, throttles, yokes'], ['pad', 'Controller', 'Gamepads'], ['audio', 'Audio device', 'Interfaces, headsets, DACs'], ['gadget', 'USB device', 'Anything else']];
     for (const [kind, name, sub] of KINDS) {
       const d = document.createElement('div');
       d.className = 'kind';

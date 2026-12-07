@@ -177,6 +177,7 @@ const GB: u64 = 1024 * MB;
 /// The drive a volume plays in, from what the system says about it.
 pub fn base_kind(v: &Volume) -> String {
     let media = v.media_name.to_lowercase();
+    let portable_name = regex::Regex::new(r"(?i)\b(ssd|hdd|portable|passport|expansion|elements|backup|t5|t7|t9|shield|rugged|external)\b").unwrap();
     let sd_name = regex::Regex::new(r"(?i)(^|[^a-z])(sd|sdhc|sdxc|micro ?sd|mmc|card reader|sd/mmc)([^a-z]|$)").unwrap();
     if v.is_optical() {
         // A CD holds at most ~900 MB and a DVD 8.5 GB; anything bigger is a Blu-ray
@@ -194,6 +195,9 @@ pub fn base_kind(v: &Volume) -> String {
         "zip"
     } else if v.protocol == "Secure Digital" || sd_name.is_match(&v.media_name) {
         "sd"
+    } else if v.total > 32 * GB && (v.fixed || (v.total > 200 * GB && portable_name.is_match(&v.media_name))) {
+        // A portable hard drive or SSD: the platform calls it fixed, or it's big and named like one
+        "hdd"
     } else {
         "usb"
     }
@@ -212,6 +216,16 @@ pub fn kind_label(kind: &str) -> &'static str {
         "player" => "Music player",
         "reader" => "E-reader",
         "phone" => "Phone",
+        "hdd" => "Portable drive",
+        "mic" => "Microphone",
+        "cam" => "Webcam",
+        "deck" => "Stream controller",
+        "wheel" => "Racing wheel",
+        "pedals" => "Pedals",
+        "stick" => "Flight stick",
+        "pad" => "Controller",
+        "audio" => "Audio device",
+        "gadget" => "USB device",
         _ => "USB drive",
     }
 }
@@ -228,6 +242,16 @@ fn accent_for(kind: &str) -> &'static str {
         "player" => "#d6d9df",
         "reader" => "#ffb547",
         "phone" => "#9fb0ff",
+        "hdd" => "#8fb4ff",
+        "mic" => "#ff8a65",
+        "cam" => "#5ad1c4",
+        "deck" => "#7b93ff",
+        "wheel" => "#ff5f6d",
+        "pedals" => "#ff9f43",
+        "stick" => "#c58cff",
+        "pad" => "#7fe3ff",
+        "audio" => "#ffd166",
+        "gadget" => "#a8b3c7",
         _ => "#ffb547",
     }
 }
@@ -443,6 +467,8 @@ fn default_label(m: &Media) -> Value {
         "player" => ("#e8e8e4", "#dfe6ee", "#16181c"),
         "reader" => ("#2b2c30", "#e9e6dc", "#2b2b2b"),
         "phone" => ("#1d1f24", "#2a3b6b", "#ffffff"),
+        "hdd" => ("#2a2d33", "#3a3f48", "#e8eaee"),
+        "mic" | "cam" | "deck" | "wheel" | "pedals" | "stick" | "pad" | "audio" | "gadget" => ("#24262b", "#16181c", "#e8eaee"),
         _ => (stick, "#ffffff", "#16181c"),
     };
     let font = if k == "floppy" || k == "zip" { "marker" } else { "grotesk" };
@@ -455,6 +481,8 @@ fn default_label(m: &Media) -> Value {
         "player" => (5, 38, 90, "center", 108.0, 15.0),
         "reader" => (8, 40, 84, "center", 110.0, 18.0),
         "phone" => (6, 30, 88, "center", 112.0, 16.0),
+        "hdd" => (6, 34, 88, "center", 120.0, 16.0),
+        "mic" | "cam" | "deck" | "wheel" | "pedals" | "stick" | "pad" | "audio" | "gadget" => (4, 22, 92, "center", 120.0, 14.0),
         _ => (10, 66, 80, "center", 190.0, 20.0),
     };
     let size = fit_size(&m.vol, width, max, 8.0);
@@ -511,14 +539,14 @@ pub fn human(bytes: u64) -> String {
 
 /// Fills in the accent from the kind when nothing set one.
 /// A phone or tablet on USB: no drive, so no files, label or launch; just its name.
-pub fn phone(name: &str, id: &str) -> Media {
-    let tablet = name.to_lowercase().contains("ipad") || name.to_lowercase().contains("tab");
+/// A USB device that doesn't mount (see usbdev.rs): a phone, a microphone, a racing wheel, ...
+pub fn device(kind: &str, label: &str, name: &str, id: &str) -> Media {
     let mut m = Media {
-        kind: "phone".into(),
+        kind: kind.into(),
         mount: format!("usb:{id}"),
         vol: name.to_string(),
-        kind_label: if tablet { "Tablet".into() } else { "Phone".into() },
-        accent: accent_for("phone").into(),
+        kind_label: label.into(),
+        accent: accent_for(kind).into(),
         caption: "Connected over USB".into(),
         device_id: format!("usb:{id}"),
         insert_sound: true,
@@ -550,7 +578,7 @@ mod tests {
     }
 
     fn vol(mount: &Path, fs_: &str, total: u64) -> Volume {
-        Volume { mount: mount.into(), name: "TEST".into(), fs: fs_.into(), total, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new() }
+        Volume { mount: mount.into(), name: "TEST".into(), fs: fs_.into(), total, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new(), fixed: false }
     }
 
     #[test]

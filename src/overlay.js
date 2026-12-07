@@ -2,7 +2,7 @@
 // event the Rust side sends, one at a time, and shows the card that follows (Run?, files, UMD
 // details). The window is click-through except while a card is up.
 
-import { driveOf, renderMedia, DIMS, TETHERED } from './shared/media.js';
+import { driveOf, renderMedia, DIMS, TETHERED, TETHERED_DRIVES } from './shared/media.js';
 import { Synth } from './shared/sound.js';
 import { play, springFrames, sleep, Token, Spinner, Jitter, lerp, reduced } from './shared/motion.js';
 import { buildDevice, FLIGHT, usbFlight } from './devices.js';
@@ -505,7 +505,8 @@ class TetherScene {
     const p = this.dev.parts;
     // Where it rests: on the desk to the left of the hub, its bottom level with the hub's top
     const d = DIMS[this.kind];
-    this.scale = this.kind === 'phone' ? 0.55 : 0.58;
+    // About as tall as a phone on the desk; wide things (a wheel, pedals) a little smaller
+    this.scale = Math.min(0.6, 160 / d.h, 175 / d.w);
     const L = p.layout;
     this.rest = { x: Math.max(110, L.left - 120), y: 700 - (d.h * this.scale) / 2 - 6 };
     // The cable: from the device's connector, drooping behind the hub, up into the plug
@@ -590,7 +591,7 @@ class TetherScene {
     let on = false;
     const iv = setInterval(() => { on = !on; led?.set(on); }, 120);
     await this.sleep(700);
-    readout.textContent = this.kind === 'phone' ? `Connected · ${m.vol}` : `Mounting ${m.vol}${m.fs ? ' · ' + m.fs : ''}`;
+    readout.textContent = TETHERED_DRIVES.has(this.kind) ? `Mounting ${m.vol}${m.fs ? ' · ' + m.fs : ''}` : `Connected · ${m.vol}`;
     await this.sleep(800);
     clearInterval(iv);
     led?.steady(true);
@@ -639,8 +640,8 @@ async function tetherInsertSeq(media, opts, hub) {
   await s.read(status);
   status.remove();
   if (s.gone) return removed(s);
-  // A phone has no drive to open: it says hello and steps aside
-  if (media.kind === 'phone') {
+  // A phone, a microphone, a wheel...: no drive to open, so it says hello and steps aside
+  if (!TETHERED_DRIVES.has(media.kind)) {
     const p = pill('caption', `<span class="dot" style="background:${esc(media.accent)}"></span><span style="font-size:13px;font-weight:600">${esc(media.vol)}</span><span style="font-size:12.5px;color:#a3a8b1">${esc(media.kindLabel)} connected</span>`, 470);
     dimTo(0.4);
     await s.sleep(1600);
@@ -930,11 +931,31 @@ function hubDemo({ sound }) {
   }
 }
 
+/** The devices demo: a microphone, webcam, stream controller, wheel, pedals and a controller
+ * plug in one after another, so the hub grows past its four ports, then leave. */
+const DEVICE_DEMO = ['mic', 'cam', 'deck', 'wheel', 'pedals', 'pad'];
+function devicesDemo({ sound }) {
+  const devs = DEVICE_DEMO.map((id, i) => ({ files: [], mount: `usb:demo-${i}`, demo: true, ...SAMPLES['dev_' + id] }));
+  const hubOf = (port, plugged) => ({ port, others: plugged.filter((p) => p !== port).map((p) => ({ port: p, vol: devs[p].vol, label: devs[p].label, kind: devs[p].kind })) });
+  const plugged = [];
+  devs.forEach((m, i) => {
+    const hub = hubOf(i, [...plugged, i]);
+    plugged.push(i);
+    enqueue(async () => { configure({ sound }); return insertSeq(m, { demo: true, quick: true }, hub); });
+  });
+  for (const i of [2, 5, 0, 4, 1, 3]) {
+    const hub = hubOf(i, plugged.slice());
+    plugged.splice(plugged.indexOf(i), 1);
+    enqueue(async () => { configure({ sound }); return ejectSeq(devs[i], hub); });
+  }
+}
+
 if (tauri) {
   tauri.event.listen('slot://insert', (e) => onInsert(e.payload));
   tauri.event.listen('slot://eject', (e) => onEject(e.payload));
   tauri.event.listen('slot://demo', (e) => {
     if (e.payload.id === 'hub') return hubDemo(e.payload);
+    if (e.payload.id === 'devices') return devicesDemo(e.payload);
     // Label Studio's "Try the insert": the label being designed, as demo media
     if (e.payload.media) return onInsert({ media: { files: [], mount: '', insertSound: true, demo: true, ...e.payload.media }, pack: e.payload.pack, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
     const m = SAMPLES[e.payload.id];
@@ -945,6 +966,7 @@ if (tauri) {
   const id = new URLSearchParams(location.search).get('demo');
   document.body.style.background = '#2a2d33';
   if (id === 'hub') setTimeout(() => hubDemo({ sound: true }), 300);
+  else if (id === 'devices') setTimeout(() => devicesDemo({ sound: true }), 300);
   else if (id && SAMPLES[id]) setTimeout(() => onInsert({ media: { files: [], mount: '', ...SAMPLES[id] }, sound: true, askBeforeLaunch: true }, true), 300);
 }
 

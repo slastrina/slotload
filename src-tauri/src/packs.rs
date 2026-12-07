@@ -117,7 +117,9 @@ pub fn load(bundled: Option<&Path>, user: &Path) -> (Vec<Pack>, Vec<String>) {
 }
 
 /// The built-in kinds; pack ids can't take these names.
-pub const BUILT_IN: [&str; 11] = ["floppy", "cd", "dvd", "bd", "usb", "umd", "zip", "sd", "player", "reader", "phone"];
+pub const BUILT_IN: [&str; 21] = [
+    "floppy", "cd", "dvd", "bd", "usb", "umd", "zip", "sd", "player", "reader", "phone", "hdd", "mic", "cam", "deck", "wheel", "pedals", "stick", "pad", "audio", "gadget",
+];
 
 fn load_one(dir: &Path, source: &str) -> Result<Pack, String> {
     let text = fs::read_to_string(dir.join("pack.json")).map_err(|e| e.to_string())?;
@@ -205,7 +207,7 @@ mod tests {
         let vol_dir = tmp("v");
         fs::create_dir_all(vol_dir.join("ROM")).unwrap();
         fs::write(vol_dir.join("ROM/GAME.BIN"), b"x").unwrap();
-        let v = Volume { mount: vol_dir.clone(), name: "CART_01".into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new() };
+        let v = Volume { mount: vol_dir.clone(), name: "CART_01".into(), fs: "msdos".into(), total: 1, free: 0, media_name: String::new(), protocol: String::new(), uuid: String::new(), fixed: false };
         assert_eq!(matching(&packs, &v, &vol_dir).map(|p| p.id.as_str()), Some("cart"), "case-insensitive file match");
         let other = Volume { name: "OTHER".into(), ..v.clone() };
         assert!(matching(&packs, &other, &vol_dir).is_none());

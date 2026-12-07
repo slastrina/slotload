@@ -177,9 +177,9 @@ fn play(app: &AppHandle, event: &str, payload: serde_json::Value) {
 
 /// Plays in the USB hub: plain USB drives and packs built on the USB drive.
 /// Plugs into the hub: USB sticks, and the devices that come with a cable (music players,
-/// e-readers, phones), directly or as a pack's base.
+/// e-readers, phones, portable drives, microphones, wheels, ...), directly or as a pack's base.
 fn uses_hub(st: &State, m: &Media) -> bool {
-    const HUB: [&str; 4] = ["usb", "player", "reader", "phone"];
+    const HUB: [&str; 14] = ["usb", "player", "reader", "phone", "hdd", "mic", "cam", "deck", "wheel", "pedals", "stick", "pad", "audio", "gadget"];
     if HUB.contains(&m.kind.as_str()) {
         return true;
     }
@@ -195,7 +195,9 @@ fn take_port(st: &State, m: &Media) {
     if ports.contains_key(&m.mount) {
         return;
     }
-    let port = (0..).find(|p| !ports.values().any(|q| q == p)).unwrap_or(0);
+    // The hub starts with four ports and grows a port per device, up to what fits on screen
+    const MAX_PORTS: usize = 10;
+    let Some(port) = (0..MAX_PORTS).find(|p| !ports.values().any(|q| q == p)) else { return };
     ports.insert(m.mount.clone(), port);
 }
 
@@ -1040,17 +1042,25 @@ pub fn run() {
                 volumes::Change::Arrived(v) => arrived(&h, v),
                 volumes::Change::Left(v) => left(&h, v),
             });
-            // Phones and tablets: USB devices that never mount as a drive
+            // USB devices that never mount as a drive: phones, webcams, microphones, wheels, ...
             let h = app.handle().clone();
+            let as_media = |d: &usbdev::Device| usbdev::classify(d).map(|c| media::device(c.kind, c.label, &d.name, &d.id));
             usbdev::watch(move |c| match c {
                 usbdev::Change::Present(d) => {
+                    let Some(m) = as_media(&d) else { return };
                     let st = h.state::<State>();
-                    let m = media::phone(&d.name, &d.id);
                     st.current.lock().unwrap().insert(m.mount.clone(), m.clone());
                     take_port(&st, &m);
                     refresh_tray(&h);
                 }
-                usbdev::Change::Arrived(d) => show_media(&h, media::phone(&d.name, &d.id)),
+                usbdev::Change::Arrived(d) => {
+                    let Some(m) = as_media(&d) else { return };
+                    // Plain USB devices (keyboards, receivers, ...) only when Settings says so
+                    if m.kind == "gadget" && !read_settings(&h, |s| s.usb_devices) {
+                        return;
+                    }
+                    show_media(&h, m)
+                }
                 usbdev::Change::Left(d) => leave(&h, format!("usb:{}", d.id)),
             });
             let h = app.handle().clone();
