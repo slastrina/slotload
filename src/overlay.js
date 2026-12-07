@@ -515,8 +515,11 @@ class TetherScene {
     svg.setAttribute('width', '1280');
     svg.setAttribute('height', '800');
     svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible';
-    const x0 = this.rest.x, y0 = 700 - 6, x1 = p.portX, y1 = 614;
-    const dPath = `M ${x0} ${y0} C ${x0} ${y0 + 70}, ${x1 - 40} ${y1 - 90}, ${x1} ${y1}`;
+    // The cable: out of the device's side, up over the hub and straight down into its plug
+    const half = (d.w * this.scale) / 2;
+    const x0 = this.rest.x + half - 4, y0 = this.rest.y + (d.h * this.scale) * 0.2, x1 = p.portX, y1 = 614;
+    const lift = Math.max(90, Math.min(170, (x1 - x0) * 0.35));
+    const dPath = `M ${x0} ${y0} C ${x0 + 60} ${y0}, ${x1} ${y1 - lift}, ${x1} ${y1}`;
     this.cable = document.createElementNS(ns, 'path');
     this.cable.setAttribute('d', dPath);
     this.cable.setAttribute('stroke', '#2a2c31');

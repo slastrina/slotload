@@ -71,21 +71,10 @@ export function plug(cx) {
   return p;
 }
 
-/** The cable of a device plugged in earlier, curling off towards the left of the desk. */
+/** The cable of a device plugged in earlier: a short run straight up out of its plug, fading
+ * away, so a full hub stays tidy. */
 function cableStub(cx) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', '1280');
-  svg.setAttribute('height', '800');
-  svg.style.cssText = 'position:absolute;left:0;top:0;overflow:visible';
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', `M ${cx} 616 C ${cx} 560, ${cx - 60} 540, ${cx - 140} 548`);
-  path.setAttribute('stroke', '#2a2c31');
-  path.setAttribute('stroke-width', '6');
-  path.setAttribute('fill', 'none');
-  path.setAttribute('stroke-linecap', 'round');
-  svg.appendChild(path);
-  return svg;
+  return el('div', `position:absolute;left:${cx - 3}px;top:548px;width:6px;height:70px;border-radius:3px;background:linear-gradient(0deg, #2a2c31 0%, #2a2c31 45%, rgba(42,44,49,0) 100%)`);
 }
 
 export const FLIGHT = {
