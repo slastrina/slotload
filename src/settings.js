@@ -227,6 +227,12 @@ function render() {
     ['dev_keyboard', 'dev_mic', 'dev_wheel'].forEach((id) => devs.querySelector('.art').appendChild(art(SAMPLES[id].kind, SAMPLES[id].label, 64)));
     devs.addEventListener('click', () => invoke('try_demo', { id: 'devices' }));
     g.appendChild(devs);
+    const burst = document.createElement('button');
+    burst.className = 'demo';
+    burst.innerHTML = '<div class="art" style="gap:6px"></div><div style="display:flex;flex-direction:column;gap:2px"><b>Hub plugged in</b><span>Four things at once: one list, not four animations</span></div><span class="play">▶ Play</span>';
+    ['dev_keyboard', 'dev_mic', 'dev_cam'].forEach((id) => burst.querySelector('.art').appendChild(art(SAMPLES[id].kind, SAMPLES[id].label, 64)));
+    burst.addEventListener('click', () => invoke('try_demo', { id: 'burst' }));
+    g.appendChild(burst);
   }
   if (section === 'media') {
     // Each pack's media as it will look: its label template on its base media, or its own image

@@ -870,7 +870,24 @@ function configure(opts) {
   synth.enabled = !!opts.sound;
 }
 
-function onInsert({ media, pack, hub, sound, askBeforeLaunch }, demo = false) {
+/** The kind a play will use: a pack on a built-in drive borrows its base. */
+function resolved(media, pack) {
+  return pack?.base && (FLIGHT[driveOf(pack.base)] || TETHERED.has(pack.base)) ? { ...media, kind: pack.base } : media;
+}
+
+/** Whether it goes into the hub (a stick, or a device on a cable), where bursts happen. */
+function hubbed(media, pack) {
+  const m = resolved(media, pack);
+  if (pack && !pack.base) return false; // a pack that draws its own
+  return m.kind === 'usb' || TETHERED.has(m.kind);
+}
+
+function onInsert(payload, demo = false) {
+  if (hubbed(payload.media, payload.pack)) return gather('in', payload, demo);
+  playInsert(payload, demo);
+}
+
+function playInsert({ media, pack, hub, sound, askBeforeLaunch }, demo = false) {
   enqueue(async () => {
     configure({ sound: sound && media.insertSound !== false });
     const opts = { askBeforeLaunch, demo };
@@ -881,7 +898,8 @@ function onInsert({ media, pack, hub, sound, askBeforeLaunch }, demo = false) {
   }, !demo && media.mount ? { insert: media.mount } : null);
 }
 
-function onEject({ media, pack, hub, sound }) {
+function onEject(payload) {
+  const { media } = payload;
   // The media on screen is being removed (Finder, the drive's own button, pulled out):
   // cut its card short, or end its insert early, and show it coming out.
   if (scene && scene.media.mount && scene.media.mount === media.mount && !ejecting.has(media.mount)) {
@@ -895,6 +913,14 @@ function onEject({ media, pack, hub, sound }) {
     queue.splice(waiting, 1);
     return;
   }
+  if (media.mount && dropGathered(media.mount)) return;
+  // Pulled out while a burst lists it: its row says so
+  if (media.mount && burst?.dir === 'in' && burst.gone(media.mount)) return;
+  if (hubbed(media, payload.pack)) return gather('out', payload);
+  playEject(payload);
+}
+
+function playEject({ media, pack, hub, sound }) {
   enqueue(async () => {
     configure({ sound: sound && media.insertSound !== false });
     // A pack on a built-in drive plays its choreography; any other pack draws its own
@@ -902,6 +928,162 @@ function onEject({ media, pack, hub, sound }) {
     else if (pack && !FLIGHT[driveOf(media.kind)] && !TETHERED.has(media.kind)) return runPack({ stage, media, pack, synth, opts: { eject: true }, dimTo, showCard, filesCard, invoke });
     return ejectSeq(media, hub);
   });
+}
+
+// ------------------------------------------------------------------ bursts
+//
+// A hub full of things plugged in at once (or pulled out at once) arrives as a run of events a
+// moment apart. Playing each one's own animation would keep the user watching for half a
+// minute, so a run of two or more shares one: a panel that lists them, each with its picture.
+
+const BURST_WAIT = 450;      // how long a hub insert waits to see if more follow
+const BURST_MAX_WAIT = 2000; // never hold the first one longer than this
+const gathering = { in: null, out: null }; // { items, timer, since, demo }
+let burst = null;            // the panel on screen, which takes late arrivals in the same direction
+
+function gather(dir, payload, demo = false) {
+  if (burst?.dir === dir && burst.open) return burst.add(payload);
+  const g = (gathering[dir] ||= { items: [], timer: null, since: performance.now(), demo });
+  g.items.push(payload);
+  clearTimeout(g.timer);
+  const wait = Math.max(0, Math.min(BURST_WAIT, g.since + BURST_MAX_WAIT - performance.now()));
+  g.timer = setTimeout(() => flush(dir), wait);
+}
+
+function flush(dir) {
+  const g = gathering[dir];
+  gathering[dir] = null;
+  if (!g?.items.length) return;
+  if (g.items.length === 1) return dir === 'in' ? playInsert(g.items[0], g.demo) : playEject(g.items[0]);
+  enqueue(() => burstSeq(dir, g.items, g.demo));
+}
+
+/** An insert or eject still waiting to be gathered: forget it (it came and went unseen). */
+function dropGathered(mount) {
+  for (const dir of ['in', 'out']) {
+    const g = gathering[dir];
+    const i = g ? g.items.findIndex((p) => p.media.mount === mount) : -1;
+    if (i >= 0) { g.items.splice(i, 1); return true; }
+  }
+  return false;
+}
+
+const plural = (n, kinds) => `${n} ${kinds.every((k) => k === 'usb') ? 'drives' : 'devices'}`;
+const opens = (m) => m.mount && !m.demo && (m.kind === 'usb' || TETHERED_DRIVES.has(m.kind));
+
+async function burstSeq(dir, items, demo) {
+  const token = new Token();
+  const anySound = items.some((p) => p.sound && p.media.insertSound !== false);
+  configure({ sound: anySound });
+  // Ejects we started ourselves already played their own animation
+  if (dir === 'out') items = items.filter((p) => !(p.media.mount && ejecting.delete(p.media.mount)));
+  if (!items.length) return;
+  if (dir === 'out' && items.length === 1) return ejectSeq(resolved(items[0].media, items[0].pack), items[0].hub);
+
+  const panel = el('div', 'left:640px;top:150px;width:440px;transform:translateX(-50%);display:flex;flex-direction:column');
+  panel.className = 'card';
+  panel.setAttribute('role', 'status');
+  const head = el('div', 'display:flex;align-items:center;gap:12px;padding:18px 20px 12px');
+  head.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffb547" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M9 6l3-3 3 3"/><path d="M6 10v3a3 3 0 0 0 3 3h3M18 8v4a3 3 0 0 1-3 3h-3"/><circle cx="6" cy="9" r="1.4"/><rect x="16.6" y="6" width="2.8" height="2.8" rx=".4"/><circle cx="12" cy="19" r="2"/></svg><span class="grotesk" style="font-size:18px;font-weight:700;flex:1"></span>`;
+  const title = head.querySelector('span');
+  const list = el('div', 'display:flex;flex-direction:column;padding:0 12px 14px;max-height:430px;overflow-y:auto');
+  list.setAttribute('role', 'list');
+  panel.append(head, list);
+
+  const rows = new Map(); // mount -> row
+  const shown = [];
+  const setTitle = () => { title.textContent = `${plural(shown.length, shown.map((m) => m.kind))} ${dir === 'in' ? 'plugged in' : 'unplugged'}`; };
+  const addRow = (payload, delay) => {
+    const m = resolved(payload.media, payload.pack);
+    shown.push(m);
+    setTitle();
+    const d = DIMS[m.kind] || DIMS.usb;
+    const row = el('div', 'display:flex;align-items:center;gap:12px;padding:8px;border-radius:10px;opacity:0');
+    row.setAttribute('role', 'listitem');
+    row.appendChild(mediaThumb(m, 46, 40 / Math.max(d.w, d.h)));
+    row.appendChild(el('div', 'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px',
+      `<span style="font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.vol)}</span><span class="muted" style="font-size:12px">${esc(m.kindLabel)}</span>`));
+    if (dir === 'in' && opens(m)) row.insertAdjacentHTML('beforeend', `<button class="btn ghost" data-act="open" data-mount="${esc(m.mount)}">Open</button>`);
+    else row.insertAdjacentHTML('beforeend', `<span class="dot" style="background:${esc(m.accent || '#ffb547')}"></span>`);
+    list.appendChild(row);
+    if (m.mount) rows.set(m.mount, row);
+    setTimeout(() => {
+      if (token.cancelled) return;
+      play(row, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: dir === 'in' ? 1 : 0.75, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' });
+      list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+    }, delay);
+    return opens(m);
+  };
+
+  // One sound for the lot, not one per device
+  dimTo(0.55);
+  stage.appendChild(panel);
+  play(panel, [{ opacity: 0, transform: 'translateX(-50%) scale(.94) translateY(10px)' }, { opacity: 1, transform: 'translateX(-50%)' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1)' });
+  if (dir === 'in') { synth.pop(); setTimeout(() => !token.cancelled && synth.usbIn(), 160); }
+  else synth.eject('usb');
+  let actionable = false;
+  items.forEach((p, i) => { actionable = addRow(p, 120 + i * 90) || actionable; });
+
+  // A drive in the list can be opened from here; otherwise it's a glance, and clicks go through
+  let resolve;
+  const done = new Promise((r) => (resolve = r));
+  let timer = null, hovering = false, interactiveOn = false;
+  const holdFor = () => (actionable ? 9000 : Math.min(6000, 2600 + shown.length * 300));
+  const arm = () => { clearTimeout(timer); if (!hovering) timer = setTimeout(() => resolve(), holdFor()); };
+  const goInteractive = () => {
+    if (interactiveOn || !actionable) return;
+    interactiveOn = true;
+    interactive(true);
+    panel.insertAdjacentHTML('afterbegin', `<div style="position:absolute;right:12px;top:12px">${CLOSE_X}</div>`);
+  };
+  goInteractive();
+  panel.addEventListener('mouseenter', () => { hovering = true; clearTimeout(timer); });
+  panel.addEventListener('mouseleave', () => { hovering = false; arm(); });
+  panel.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]');
+    if (!a) return;
+    if (a.dataset.act === 'close') return resolve();
+    if (a.dataset.act === 'open' && a.dataset.mount) {
+      invoke('open_volume', { mount: a.dataset.mount });
+      a.textContent = 'Opened';
+      a.disabled = true;
+    }
+  });
+  const onKey = (e) => { if (e.key === 'Escape') resolve(); };
+  addEventListener('keydown', onKey);
+  arm();
+
+  burst = {
+    dir,
+    open: true,
+    // More of the same arriving while it's up: one more row, and a little more time
+    add(payload) {
+      if (dir === 'out' && payload.media.mount && ejecting.delete(payload.media.mount)) return;
+      if (addRow(payload, 0)) { actionable = true; goInteractive(); }
+      if (dir === 'in') synth.usbIn(); else synth.eject('usb');
+      arm();
+    },
+    // Unplugged while listed: its row fades and says so
+    gone(mount) {
+      const row = rows.get(mount);
+      if (!row) return false;
+      row.querySelector('[data-act]')?.remove();
+      row.querySelector('.muted').textContent = 'Unplugged';
+      play(row, [{ opacity: 1 }, { opacity: 0.4 }], { duration: 300, fill: 'forwards' });
+      return true;
+    },
+  };
+
+  await done;
+  burst.open = false;
+  clearTimeout(timer);
+  removeEventListener('keydown', onKey);
+  await play(panel, [{ opacity: 1, transform: 'translateX(-50%)' }, { opacity: 0, transform: 'translateX(-50%) scale(.97) translateY(6px)' }], { duration: 220, easing: 'ease-in' });
+  token.cancel();
+  panel.remove();
+  if (interactiveOn) interactive(false);
+  burst = null;
+  await dimTo(0, 420);
 }
 
 /**
@@ -953,12 +1135,21 @@ function devicesDemo({ sound }) {
   }
 }
 
+/** The burst demo: a hub with four things on it goes in, then comes out, all at once. */
+function burstDemo({ sound }) {
+  const devs = ['dev_keyboard', 'dev_mic', 'dev_cam'].map((id, i) => ({ files: [], mount: `usb:burst-${i}`, demo: true, ...SAMPLES[id] }));
+  const all = [...devs, { ...demoStick('BACKUPS', 1), mount: 'burst-stick', demo: true }];
+  all.forEach((media, i) => setTimeout(() => onInsert({ media, sound }, true), i * 60));
+  setTimeout(() => all.forEach((media) => onEject({ media, sound })), 9000);
+}
+
 if (tauri) {
   tauri.event.listen('slot://insert', (e) => onInsert(e.payload));
   tauri.event.listen('slot://eject', (e) => onEject(e.payload));
   tauri.event.listen('slot://demo', (e) => {
     if (e.payload.id === 'hub') return hubDemo(e.payload);
     if (e.payload.id === 'devices') return devicesDemo(e.payload);
+    if (e.payload.id === 'burst') return burstDemo(e.payload);
     // Label Studio's "Try the insert": the label being designed, as demo media
     if (e.payload.media) return onInsert({ media: { files: [], mount: '', insertSound: true, demo: true, ...e.payload.media }, pack: e.payload.pack, sound: e.payload.sound, askBeforeLaunch: e.payload.askBeforeLaunch }, true);
     const m = SAMPLES[e.payload.id];
@@ -970,6 +1161,7 @@ if (tauri) {
   document.body.style.background = '#2a2d33';
   if (id === 'hub') setTimeout(() => hubDemo({ sound: true }), 300);
   else if (id === 'devices') setTimeout(() => devicesDemo({ sound: true }), 300);
+  else if (id === 'burst') setTimeout(() => burstDemo({ sound: true }), 300);
   else if (id && SAMPLES[id]) setTimeout(() => onInsert({ media: { files: [], mount: '', ...SAMPLES[id] }, sound: true, askBeforeLaunch: true }, true), 300);
 }
 
