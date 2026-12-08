@@ -1,6 +1,6 @@
 {
   "name": "slotload",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "description": "Insert media, watch it load: a tray app that animates the drives you plug in",
   "license": "MIT",
